@@ -1,0 +1,235 @@
+{
+  "labels": {
+    "l01": {
+      "name": "Night Signal Records"
+    },
+    "l02": {
+      "name": "Blue Room Records"
+    },
+    "l03": {
+      "name": "Northlight"
+    },
+    "l04": {
+      "name": "Golden Mile"
+    }
+  },
+  "genres": {
+    "g01": {
+      "name": "synthpop"
+    },
+    "g02": {
+      "name": "dream pop"
+    },
+    "g03": {
+      "name": "neo-soul"
+    },
+    "g04": {
+      "name": "jazz"
+    },
+    "g05": {
+      "name": "indie electronic"
+    },
+    "g06": {
+      "name": "ambient"
+    },
+    "g07": {
+      "name": "funk"
+    },
+    "g08": {
+      "name": "disco"
+    }
+  },
+  "producers": {
+    "p01": {
+      "name": "Kai Sato"
+    },
+    "p02": {
+      "name": "Nia Brooks"
+    },
+    "p03": {
+      "name": "Emil Rao"
+    },
+    "p04": {
+      "name": "Lena Ortiz"
+    },
+    "p05": {
+      "name": "Priya Nandakumar"
+    }
+  },
+  "artists": {
+    "a01": {
+      "name": "Mira Vale",
+      "label_id": "l01",
+      "collaborator_ids": [
+        "a05",
+        "a07"
+      ]
+    },
+    "a02": {
+      "name": "The Midnight Echo",
+      "label_id": "l01",
+      "collaborator_ids": [
+        "a09"
+      ]
+    },
+    "a03": {
+      "name": "Lumen Park",
+      "label_id": "l01",
+      "collaborator_ids": []
+    },
+    "a04": {
+      "name": "Sable June",
+      "label_id": "l02",
+      "collaborator_ids": [
+        "a10"
+      ]
+    },
+    "a05": {
+      "name": "Orion Grey",
+      "label_id": "l02",
+      "collaborator_ids": [
+        "a01"
+      ]
+    },
+    "a06": {
+      "name": "The Velvet Hours",
+      "label_id": "l02",
+      "collaborator_ids": []
+    },
+    "a07": {
+      "name": "Kite Assembly",
+      "label_id": "l03",
+      "collaborator_ids": [
+        "a01",
+        "a12"
+      ]
+    },
+    "a08": {
+      "name": "Hollow Coast",
+      "label_id": "l03",
+      "collaborator_ids": []
+    },
+    "a09": {
+      "name": "Iris Bloom",
+      "label_id": "l03",
+      "collaborator_ids": [
+        "a02"
+      ]
+    },
+    "a10": {
+      "name": "Ruby Static",
+      "label_id": "l04",
+      "collaborator_ids": [
+        "a04"
+      ]
+    },
+    "a11": {
+      "name": "Daylight Club",
+      "label_id": "l04",
+      "collaborator_ids": []
+    },
+    "a12": {
+      "name": "Marlowe",
+      "label_id": "l04",
+      "collaborator_ids": [
+        "a07"
+      ]
+    },
+    "a13": {
+      "name": "Nova Lake",
+      "label_id": "l01",
+      "collaborator_ids": [
+        "a14"
+      ]
+    },
+    "a14": {
+      "name": "Pale Arcade",
+      "label_id": "l03",
+      "collaborator_ids": [
+        "a13"
+      ]
+    }
+  },
+  "albums": {
+    "al01": {
+      "title": "Glass Horizon",
+      "artist_id": "a01",
+      "year": 2024
+    },
+    "al02": {
+      "title": "Soft Static",
+      "artist_id": "a01",
+      "year": 2022
+    },
+    "al03": {
+      "title": "Signal Fade",
+      "artist_id": "a02",
+      "year": 2023
+    },
+    "al04": {
+      "title": "Park Lights",
+      "artist_id": "a03",
+      "year": 2024
+    },
+    "al05": {
+      "title": "Blue Hour",
+      "artist_id": "a04",
+      "year": 2021
+    },
+    "al06": {
+      "title": "Room Service",
+      "artist_id": "a04",
+      "year": 2023
+    },
+    "al07": {
+      "title": "Grey Areas",
+      "artist_id": "a05",
+      "year": 2022
+    },
+    "al08": {
+      "title": "Slow Signal",
+      "artist_id": "a06",
+      "year": 2024
+    },
+    "al09": {
+      "title": "Maps of Air",
+      "artist_id": "a07",
+      "year": 2023
+    },
+    "al10": {
+      "title": "Coastlines",
+      "artist_id": "a08",
+      "year": 2020
+    },
+    "al11": {
+      "title": "Bloom Sequence",
+      "artist_id": "a09",
+      "year": 2025
+    },
+    "al12": {
+      "title": "Mile Zero",
+      "artist_id": "a10",
+      "year": 2022
+    },
+    "al13": {
+      "title": "Low Orbit",
+      "artist_id": "a13",
+      "year": 2024
+    },
+    "al14": {
+      "title": "Open Late",
+      "artist_id": "a11",
+      "year": 2023
+    },
+    "al15": {
+      "title": "Title Sequence",
+      "artist_id": "a12",
+      "year": 2021
+    },
+    "al16": {
+      "title": "Transit",
+      "artist_id": "a14",
+      "year": 2025
+    }
+  }
+}

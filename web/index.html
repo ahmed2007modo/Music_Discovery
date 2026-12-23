@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Music Discovery Graph</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c5cff'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">◈</div>
+      <div>
+        <h1>Music Discovery Graph</h1>
+        <p class="tagline">Graph relationships + segment compatibility</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab active" data-tab="discover">Discover</button>
+      <button class="tab" data-tab="library">Library</button>
+      <button class="tab" data-tab="upload">Upload</button>
+      <button class="tab" data-tab="playlists">Playlists</button>
+    </nav>
+    <span class="data-badge" title="No real audio is decoded or analyzed">synthetic data</span>
+  </header>
+
+  <main>
+    <!-- Discover -->
+    <section id="tab-discover" class="panel active">
+      <div class="grid two-col">
+        <div class="card">
+          <h2>Seed &amp; intent</h2>
+          <label class="field">
+            <span>Find a seed song</span>
+            <input id="seed-search" type="search" placeholder="Filter by title, artist or genre…" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Seed song</span>
+            <select id="seed-select"></select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Tempo</span>
+              <select id="pref-tempo">
+                <option value="any">Any</option>
+                <option value="higher">Higher BPM</option>
+                <option value="lower">Lower BPM</option>
+                <option value="similar">Similar BPM</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Energy</span>
+              <select id="pref-energy">
+                <option value="any">Any</option>
+                <option value="more">More energy</option>
+                <option value="less">Less energy</option>
+                <option value="similar">Similar energy</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Vibe</span>
+              <select id="pref-vibe">
+                <option value="any">Any</option>
+                <option value="similar">Similar vibe</option>
+                <option value="different">Different vibe</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Transition</span>
+              <select id="pref-transition">
+                <option value="any">Any</option>
+                <option value="smooth">Smooth blend</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Discovery</span>
+              <select id="pref-discovery">
+                <option value="any">Balanced</option>
+                <option value="new">Something new</option>
+                <option value="familiar">More familiar</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Results</span>
+              <select id="limit">
+                <option value="3">3</option>
+                <option value="5" selected>5</option>
+                <option value="8">8</option>
+                <option value="10">10</option>
+                <option value="12">12</option>
+              </select>
+            </label>
+          </div>
+          <button id="recommend-btn" class="primary" type="button">Get recommendations</button>
+          <p class="hint">Scores use synthetic or user-provided features. No audio is analyzed.</p>
+        </div>
+
+        <div class="card" id="seed-card">
+          <h2>Seed details</h2>
+          <div id="seed-detail" class="muted">Select a song to see its features.</div>
+        </div>
+      </div>
+
+      <div id="results-heading" class="section-heading" hidden></div>
+      <div id="results" class="results"></div>
+
+      <div class="card transition-card" id="transition-card">
+        <div class="transition-head">
+          <div>
+            <h2>DJ Transition</h2>
+            <p class="hint">Generate a real playable transition between the current seed and a recommended song. Uses outro/intro analysis, BPM/key/energy checks, EQ, loudness gain automation, and a fade fallback.</p>
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>From (current song)</span>
+            <select id="transition-from"></select>
+          </label>
+          <label class="field">
+            <span>To (next song)</span>
+            <select id="transition-to"></select>
+          </label>
+        </div>
+        <div class="transition-actions">
+          <button id="transition-btn" class="primary" type="button">Generate transition audio</button>
+          <span id="transition-status" class="hint"></span>
+        </div>
+        <div id="transition-result" class="transition-result muted">Pick two songs with uploaded audio to render a transition.</div>
+      </div>
+    </section>
+
+    <!-- Library -->
+    <section id="tab-library" class="panel">
+      <div class="section-heading">
+        <h2>Library</h2>
+        <input id="library-search" type="search" placeholder="Search title, artist, genre…" autocomplete="off" />
+      </div>
+      <p class="hint">Click any song to use it as a discovery seed.</p>
+      <div id="library-grid" class="song-grid"></div>
+    </section>
+
+    <!-- Upload -->
+    <section id="tab-upload" class="panel">
+      <div class="grid two-col">
+        <form id="upload-form" class="card" autocomplete="off">
+          <h2>Upload a song</h2>
+          <p class="hint">These fields become graph edges. <strong>Singer</strong> and <strong>genre</strong> are required.</p>
+
+          <label class="field">
+            <span>Title *</span>
+            <input name="title" required maxlength="200" placeholder="e.g. Night Signal" />
+          </label>
+          <label class="field">
+            <span>Singer / artist *</span>
+            <input name="singer" required maxlength="120" placeholder="e.g. Mira Vale" />
+          </label>
+          <label class="field">
+            <span>Genre * <em>(comma-separated)</em></span>
+            <input name="genres" required placeholder="synthpop, dream pop" />
+          </label>
+          <label class="field">
+            <span>Collaboration with <em>(optional)</em></span>
+            <input name="collaborations" placeholder="Iris Bloom, Orion Grey" />
+          </label>
+          <label class="field">
+            <span>Production team <em>(optional)</em></span>
+            <input name="production_team" placeholder="Kai Sato, Nia Brooks" />
+          </label>
+
+          <label class="field">
+            <span>Audio file <em>(optional — mp3, wav, m4a, ogg, flac)</em></span>
+            <input name="audio" id="upload-audio" type="file"
+                   accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm" />
+          </label>
+          <p class="hint">
+            The file is stored locally in <code>user_data/audio</code> and played back by your
+            browser. It is <strong>never analyzed</strong> — recommendations use the description
+            and numbers you type here.
+          </p>
+
+          <details class="optional">
+            <summary>Audio details <em>(optional — neutral defaults if blank)</em></summary>
+            <div class="field-row">
+              <label class="field"><span>BPM</span><input name="bpm" type="number" min="20" max="300" step="1" placeholder="110" /></label>
+              <label class="field"><span>Energy (0–1)</span><input name="energy" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>Danceability</span><input name="danceability" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
+              <label class="field"><span>Valence</span><input name="valence" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>Acousticness</span><input name="acousticness" type="number" min="0" max="1" step="0.01" placeholder="0.20" /></label>
+              <label class="field"><span>Instrumentalness</span><input name="instrumentalness" type="number" min="0" max="1" step="0.01" placeholder="0.05" /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>Key (Camelot)</span><input name="key" placeholder="11A" maxlength="3" /></label>
+              <label class="field"><span>Duration (sec)</span><input name="duration_sec" type="number" min="10" max="3600" placeholder="210" /></label>
+            </div>
+            <label class="field"><span>Instruments</span><input name="instruments" placeholder="synth pad, drum machine" /></label>
+            <label class="field"><span>Album <em>(optional)</em></span><input name="album" placeholder="Defaults to a single" /></label>
+          </details>
+
+          <label class="field">
+            <span>Add to playlist <em>(optional)</em></span>
+            <select name="playlist_id" id="upload-playlist">
+              <option value="">— none —</option>
+            </select>
+          </label>
+
+          <button class="primary" type="submit">Upload song</button>
+          <p class="hint">Uploaded audio values are stored as provided (or neutral defaults). They are never analyzed.</p>
+        </form>
+
+        <div class="card">
+          <h2>Why these fields?</h2>
+          <ul class="why-list">
+            <li><strong>Singer</strong> creates the artist edge: same-artist and collaborator discovery.</li>
+            <li><strong>Genre</strong> creates a genre edge: style matches across artists.</li>
+            <li><strong>Collaboration</strong> creates an artist ↔ artist bridge between catalogs.</li>
+            <li><strong>Production team</strong> creates a producer edge: a shared sonic signature.</li>
+          </ul>
+          <p class="hint">Album and label are handled automatically (a “Single” album and the “User Uploads” label), so the four discovery signals above are all you need.</p>
+          <div id="upload-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Playlists -->
+    <section id="tab-playlists" class="panel">
+      <div class="grid two-col">
+        <form id="playlist-form" class="card" autocomplete="off">
+          <h2>Create playlist</h2>
+          <label class="field">
+            <span>Name *</span>
+            <input name="name" required maxlength="100" placeholder="e.g. Late night drive" />
+          </label>
+          <button class="primary" type="submit">Create playlist</button>
+        </form>
+
+        <div class="card">
+          <h2>Add a song to a playlist</h2>
+          <label class="field">
+            <span>Playlist</span>
+            <select id="add-playlist-select"></select>
+          </label>
+          <label class="field">
+            <span>Song</span>
+            <select id="add-song-select"></select>
+          </label>
+          <button id="add-song-btn" class="primary" type="button">Add to playlist</button>
+        </div>
+      </div>
+
+      <div id="playlist-list" class="playlist-list"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
