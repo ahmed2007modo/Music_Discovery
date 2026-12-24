@@ -129,6 +129,14 @@ applications), plus `pyinstaller-hooks-contrib` (Apache-2.0 option),
 only used if you rebuild `run.exe` via the documented PyInstaller command; they
 are not imported by the application and are not in `requirements.txt`.
 
+`UPX 5.3.1` is an optional **build-time** executable packer used to keep the
+single-file `run.exe` below GitHub's 100 MiB limit. UPX is GPLv2-or-later with
+the **UPX special exception** explicitly permitting distribution of packed
+commercial/non-GPL outputs; the UPX tool itself is not bundled or shipped in
+`run.exe` (it only compresses DLLs at build time and those DLLs unpack unchanged
+at runtime, so the LGPL notices and relinkability obligations above still
+apply).
+
 ---
 
 ## 3. Models, weights, and datasets
@@ -149,7 +157,7 @@ are not imported by the application and are not in `requirements.txt`.
 | Rubber Band | **Absent.** Pitch-preserving time stretch uses Librosa phase vocoder. |
 | CLAP / audio embeddings | **Absent.** Project-specific numeric MFCC/chroma/spectral/rhythm/energy vectors compared with Scikit-learn. |
 | FFmpeg / ffprobe / libmp3lame | **Absent.** No subprocess call, no binary, no transitive Python dependency; output WAV/FLAC via SoundFile. `audioread` is installed by librosa but never invoked; `ffmpeg_bin`/`ffprobe_bin` settings are empty compatibility fields. |
-| GPL / AGPL | **Absent** from runtime/test dependencies. Build-only PyInstaller uses its special distribution exception. |
+| GPL / AGPL | **Absent** from runtime/test dependencies. Build-only PyInstaller and optional UPX both use their special commercial distribution exceptions. |
 | Commercial-only / non-commercial-only libs, models, datasets | **Absent.** |
 | Pretrained weights without verified commercial rights | **Absent** (no pretrained weights at all). |
 | PyTorch, PostgreSQL, Docker, MLflow, vector DBs | **Absent.** Persistence is SQLite; ML is Scikit-learn + joblib. |

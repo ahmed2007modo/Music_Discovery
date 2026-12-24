@@ -43,18 +43,21 @@ python run.py --reload --open
 `run.py` accepts `--host`, `--port`, `--no-fallback`, `--reload`, `--open` and
 `--log-level`.
 
-The included Windows launcher `run.exe` contains the app, the web UI and the
-synthetic dataset, so it needs no Python install:
+The included Windows launcher `run.exe` contains the app, the web UI, the
+synthetic dataset and the AI DJ Mixing Engine, so it needs no Python install:
 
 ```powershell
 .\run.exe --port 8000 --open
 ```
 
 To rebuild it after changing code or data (PyInstaller is a build-only tool with
-a commercial-use exception; see [LICENSE_AUDIT.md](LICENSE_AUDIT.md)):
+a commercial-use exception; see [LICENSE_AUDIT.md](LICENSE_AUDIT.md)). Providing
+UPX 5.3.1 via `--upx-dir` packs bundled DLLs so the single-file executable stays
+under GitHub's 100 MiB limit (~86 MiB instead of ~113 MiB); the build also works
+without UPX:
 
 ```powershell
-.\.venv\Scripts\python.exe -m PyInstaller run.spec --noconfirm --clean
+.\.venv\Scripts\python.exe -m PyInstaller run.spec --noconfirm --clean --upx-dir "C:\path\to\upx-5.3.1-win64"
 Copy-Item .\dist\run.exe .\run.exe -Force
 ```
 
