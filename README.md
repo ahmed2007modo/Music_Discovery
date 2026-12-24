@@ -82,9 +82,13 @@ Pass `--no-fallback` to fail instead of moving ports.
 
 Open:
 
-- Web UI: <http://127.0.0.1:8000/>
-- Swagger UI: <http://127.0.0.1:8000/docs>
+- Web UI: <http://127.0.0.1:8000/> (includes an **API Docs ↗** link in the header)
+- Swagger UI: <http://127.0.0.1:8000/docs> — self-hosted, works offline and inside `run.exe`
+- OpenAPI schema: <http://127.0.0.1:8000/openapi.json>
+- Endpoint inventory: <http://127.0.0.1:8000/api/v1>
 - Health: <http://127.0.0.1:8000/health>
+
+Swagger UI groups all endpoints into nine tagged sections (**System**, **Songs**, **Song Audio**, **Recommendations**, **DJ Audio Analysis**, **DJ Transitions**, **DJ Feedback**, **DJ ML Training**, **Playlists**) with summaries, descriptions, request/response schemas and a live Try-it-out console. Its JavaScript/CSS are bundled locally in `web/swagger/` (Apache-2.0, see [LICENSE_AUDIT.md](LICENSE_AUDIT.md)), so no CDN access is needed.
 
 The UI has five tabs: **Discover** (seed, intent, ranked results), **Library** (all songs, including uploads), **Upload**, **Playlists**, and **DJ Mix** (real audio analysis, measured compatibility, transition rendering, feedback and ML model status).
 
@@ -265,6 +269,7 @@ web/
   index.html                 single-page UI
   styles.css                 UI styling
   app.js                     UI logic (fetch-based, no build step)
+  swagger/                   self-hosted Swagger UI 5.36.0 assets (Apache-2.0)
 data/
   songs.json                 24 synthetic songs with intro/middle/outro features
   catalog.json               artists, albums, genres, producers, labels, collaborations
@@ -636,7 +641,7 @@ To inspect the catalog and feature ranges with pandas:
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The suite currently has **103 passing tests**. Coverage includes:
+The suite currently has **107 passing tests**. Coverage includes:
 
 - loader validation and referential integrity,
 - tempo half/double-time logic,
@@ -670,7 +675,8 @@ The suite currently has **103 passing tests**. Coverage includes:
 - ML feature representation, fallback behavior, train/validation split, metrics, versioned persistence,
 - WAV/FLAC rendering, equal-power crossfade quality, clipping/limiting, phase-vocoder time stretch,
 - mono/stereo and mismatched sample-rate handling,
-- end-to-end API analysis → render → feedback → training and legacy API compatibility.
+- end-to-end API analysis → render → feedback → training and legacy API compatibility,
+- self-hosted Swagger UI assets, OpenAPI tag/summary coverage, and inventory consistency.
 
 ---
 

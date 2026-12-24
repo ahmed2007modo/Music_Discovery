@@ -95,6 +95,13 @@ a { color: var(--accent-2); }
 .tab:hover { color: var(--text); }
 .tab.active { color: white; background: linear-gradient(135deg, var(--accent), #5b8cff); }
 
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
 .data-badge {
   font-size: 0.72rem;
   letter-spacing: 0.06em;
@@ -106,6 +113,22 @@ a { color: var(--accent-2); }
   border-radius: 999px;
   white-space: nowrap;
 }
+
+.docs-link {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  color: var(--text);
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.docs-link:hover { border-color: var(--accent); color: var(--accent); }
 
 /* Layout */
 main {
@@ -358,7 +381,7 @@ details.why .summary-text { margin: 0.5rem 0; font-size: 0.88rem; color: #c9d2e6
 @media (max-width: 900px) {
   .two-col { grid-template-columns: 1fr; }
   .tabs { order: 3; margin-left: 0; width: 100%; justify-content: space-between; }
-  .data-badge { margin-left: auto; }
+  .header-links { margin-left: auto; }
 }
 
 @media (max-width: 560px) {

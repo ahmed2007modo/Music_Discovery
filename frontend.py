@@ -182,7 +182,7 @@ class FrontendHandler(BaseHTTPRequestHandler):
             else:
                 self._json(405, {"detail": "Method not allowed"})
             return
-        if self.path.startswith("/api/") or self.path in {
+        if self.path.startswith(("/api/", "/swagger-assets/")) or self.path in {
             "/health", "/docs", "/openapi.json", "/redoc"
         } or self.path.startswith("/docs/"):
             self._proxy(method)

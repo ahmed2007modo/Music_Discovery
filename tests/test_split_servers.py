@@ -65,6 +65,20 @@ class StubBackend(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
             self._send(200, {"status": "ok"})
+        elif self.path == "/docs":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            body = b"<html><body>SwaggerUIBundle</body></html>"
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/swagger-assets/swagger-ui-bundle.js":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript")
+            body = b"x" * 100_001
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/api/v1/ping":
             self._send(200, {"pong": True, "path": self.path})
         elif self.path == "/api/v1/songs/s003/audio":
@@ -167,6 +181,14 @@ def test_frontend_serves_ui_and_static(split_servers):
     status, _, styles = fetch(split_servers + "/static/styles.css")
     assert status == 200
     assert b".result-card" in styles
+
+    status, _, docs = fetch(split_servers + "/docs")
+    assert status == 200
+    assert b"SwaggerUIBundle" in docs
+
+    status, _, swagger_js = fetch(split_servers + "/swagger-assets/swagger-ui-bundle.js")
+    assert status == 200
+    assert len(swagger_js) > 100_000
 
     status, content_type, body = fetch(split_servers + "/missing")
     assert status == 404

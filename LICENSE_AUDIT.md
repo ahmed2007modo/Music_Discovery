@@ -147,6 +147,7 @@ apply).
 | Audio analysis | Computed on demand from user-uploaded files | User supplies their own audio and rights; no bundled audio |
 | ML models (`user_data/models/*.joblib`) | Trained locally with Scikit-learn on user feedback stored in SQLite | Project-generated artifacts; no pretrained weights |
 | Feature representations | MFCC, chroma, spectral, rhythm, energy computed with Librosa/NumPy/SciPy | No CLAP/OpenL3 embeddings, no downloaded models |
+| `web/swagger/swagger-ui-bundle.js`, `swagger-ui.css`, `LICENSE` | Vendored from `swagger-ui-dist@5.36.0` (npm/jsDelivr), served locally at `/swagger-assets` | **Apache-2.0** (permissive; full license text in `web/swagger/LICENSE`). UI-only static assets, no runtime Python dependency, no CDN calls |
 
 ## 4. Forbidden technologies — verification
 

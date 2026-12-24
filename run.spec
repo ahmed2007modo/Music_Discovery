@@ -46,6 +46,7 @@ a = Analysis(
         ("web/index.html", "web"),
         ("web/styles.css", "web"),
         ("web/app.js", "web"),
+        ("web/swagger", "web/swagger"),
     ],
     hiddenimports=hiddenimports,
     hookspath=[],
