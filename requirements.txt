@@ -1,8 +1,20 @@
-fastapi>=0.115,<1.0
-uvicorn[standard]>=0.30,<1.0
-pydantic>=2.8,<3.0
-networkx>=3.3,<4.0
-numpy>=1.26,<3.0
-pandas>=2.2,<3.0
-pytest>=8.0,<9.0
-httpx>=0.27,<1.0
+# Runtime and test dependencies, pinned to the versions audited in LICENSE_AUDIT.md.
+# All audio analysis, rendering, and ML run locally; no pretrained weights or
+# external datasets are downloaded. No FFmpeg, Demucs, Essentia, Rubber Band,
+# CLAP, PyTorch, GPL/AGPL runtime libraries, PostgreSQL, Docker, MLflow, or
+# vector databases are used.
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
+networkx==3.7
+numpy==2.5.5
+pandas==2.3.3
+pytest==8.4.2
+httpx==0.29.0
+
+# AI DJ mixing engine (approved permissive stack)
+librosa==0.10.2.post1
+soundfile==0.13.1
+scipy==1.18.1
+scikit-learn==1.10.0
+joblib==1.6.0

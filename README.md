@@ -1,17 +1,24 @@
 # Music Discovery Graph
 
-A small, functional **music recommendation prototype** that combines:
+A functional **music recommendation graph** plus a **commercially license-compatible,
+AI-assisted DJ Mixing Engine** that combines:
 
 - **Graph-based discovery** with NetworkX (songs, artists, albums, genres, producers, labels, collaborations).
-- **Segment-level audio compatibility** using the intro, middle and outro of each song.
+- **Segment-level transition compatibility** using the intro, middle and outro of each song.
 - **User intent** such as higher BPM, lower BPM, more energy, similar vibe, smooth transition, and discovery mode.
 - **Explainable ranking**: every recommendation reports its graph, transition, musical similarity, instrument, and preference scores with a written explanation.
-- **Web UI** for discovery, uploading songs (description + optional real audio file) and building playlists, served by the same FastAPI process.
-- **Uploads and playlists** persisted locally in `user_data/user_library.json`; uploaded metadata joins the graph immediately. An uploaded MP3/FLAC/etc. is stored for playback in `user_data/audio/` and is **never analyzed**.
-- **Split executables** (`backend.exe` + `frontend.exe`) for running the API and UI as separate processes, plus an all-in-one `run.exe`.
+- **Real audio analysis** with Librosa/NumPy/SciPy/SoundFile on uploaded audio: BPM, beat grid/confidence, key (when reliable), chroma, MFCC, spectral descriptors, loudness, onset strength, tempo stability and intro/middle/outro segmentation.
+- **Six-layer DJ mixing engine**: audio analysis → numeric feature representation → ML mixing decision → transition plan validator → playable WAV/FLAC rendering → SQLite feedback/training.
+- **Web UI** for discovery, uploading songs (description + optional real audio file), building playlists, analyzing audio, previewing/rendering transitions, rating transitions and inspecting model status.
+- **Uploads and playlists** persisted locally in `user_data/user_library.json`; uploaded metadata joins the graph immediately. Uploaded audio is stored in `user_data/audio/` for playback and **measured on demand** by the DJ engine (without altering recommendation ranking inputs).
+- **All-in-one Windows launcher** `run.exe`, plus `frontend.py` for running the UI as a separate process.
 
-> **Important:** all song metadata and audio features in this prototype are **synthetic**.
-> Nothing here decodes or analyzes real audio. The graph traversal, scoring, ranking and API are real implementations; the audio inputs are hand-authored mock values.
+> **Important:** the bundled 24-song dataset (`data/songs.json`, `data/catalog.json`)
+> and the recommendation graph's BPM/energy/key/segment values are **synthetic / hand-authored**.
+> The DJ Mixing Engine, by contrast, performs **real audio measurement** on uploaded
+> files using Librosa/SciPy/SoundFile. Features that cannot be reliably measured are
+> reported as unavailable (`null`), never fabricated. See
+> [What is real vs simulated](#what-is-real-vs-simulated) and [LICENSE_AUDIT.md](LICENSE_AUDIT.md).
 
 ---
 
@@ -36,65 +43,39 @@ python run.py --reload --open
 `run.py` accepts `--host`, `--port`, `--no-fallback`, `--reload`, `--open` and
 `--log-level`.
 
-Ready-to-use Windows executables are included at the project root (all-in-one
-`run.exe`, plus split `backend.exe` and `frontend.exe`; see below):
+The included Windows launcher `run.exe` contains the app, the web UI and the
+synthetic dataset, so it needs no Python install:
 
 ```powershell
 .\run.exe --port 8000 --open
 ```
 
-It contains the app, the web UI and the synthetic dataset, so it needs no
-Python install.
-To rebuild it after changing code or data:
+To rebuild it after changing code or data (PyInstaller is a build-only tool with
+a commercial-use exception; see [LICENSE_AUDIT.md](LICENSE_AUDIT.md)):
 
 ```powershell
 .\.venv\Scripts\python.exe -m PyInstaller run.spec --noconfirm --clean
 Copy-Item .\dist\run.exe .\run.exe -Force
 ```
 
-### Split executables: frontend + backend
+### Separate frontend + backend processes
 
-`run.exe` serves the UI and API together. If you want them as separate
-processes, use the two split executables:
+`run.exe` serves the UI and API together. To serve the UI separately while
+running `uvicorn app.main:app` as the API (port 8000):
 
 ```powershell
-# terminal 1 - API only (port 8000)
-.\backend.exe
+# terminal 1 - API (port 8000)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 
 # terminal 2 - UI (port 8080), proxies /api, /health and /docs
-.\frontend.exe --open
+.\.venv\Scripts\python.exe frontend.py --open
 ```
 
-Both start on their default ports but **move to the next free port
-automatically** if the preferred one is busy, blocked, or reserved by Windows
-(port 8080 is commonly taken by Steam's webhelper, and 8000 by other dev
-servers). The chosen port is printed at startup, and `frontend.exe` announces
-the backend it found.
-
-- **`backend.exe`** - FastAPI API, Swagger UI at `/docs`, no web UI. Uploads
-  are written to `user_data/user_library.json` next to the executable.
-- **`frontend.exe`** - serves `web/` and proxies API traffic to the backend.
-  It is a small standard-library server (~8 MB).
-- Start order does not matter. The backend publishes its real URL to
-  `user_data/runtime.json`, and the frontend picks it up at startup - or on
-  the first failed request if the backend started later.
-- If no backend is running, the UI shows a clear “Backend not reachable”
-  error instead of failing silently.
-- Pass `--no-fallback` to fail instead of moving ports, or `--api <url>` (or
-  the `MDG_API_URL` environment variable) to pin a specific backend.
-
-If a console window closes immediately, the program will now print the reason
-and wait for Enter instead of vanishing (only when attached to a console; set
-`MDG_NO_PAUSE=1` to skip).
-
-Rebuild the split executables with:
-
-```powershell
-.\.venv\Scripts\python.exe -m PyInstaller backend.spec --noconfirm --clean
-.\.venv\Scripts\python.exe -m PyInstaller frontend.spec --noconfirm --clean
-Copy-Item .\dist\backend.exe .\backend.exe -Force
-Copy-Item .\dist\frontend.exe .\frontend.exe -Force
-```
+`frontend.py` moves to the next free port automatically if 8080 is busy
+(e.g. Steam's webhelper), prints the chosen port, and discovers the backend
+URL from `user_data/runtime.json` or `--api <url>` / `MDG_API_URL`.
+If no backend is reachable, the UI shows a clear "Backend not reachable" error.
+Pass `--no-fallback` to fail instead of moving ports.
 
 Open:
 
@@ -102,15 +83,19 @@ Open:
 - Swagger UI: <http://127.0.0.1:8000/docs>
 - Health: <http://127.0.0.1:8000/health>
 
-The UI has four tabs: **Discover** (seed, intent, ranked results), **Library** (all songs, including uploads), **Upload**, and **Playlists**.
+The UI has five tabs: **Discover** (seed, intent, ranked results), **Library** (all songs, including uploads), **Upload**, **Playlists**, and **DJ Mix** (real audio analysis, measured compatibility, transition rendering, feedback and ML model status).
 
-Uploads and playlists are stored in `user_data/user_library.json` next to the app (or next to `run.exe`). Delete that file to reset uploaded content. The synthetic dataset in `data/` is read-only.
+Uploads and playlists are stored in `user_data/user_library.json` next to the app (or next to `run.exe`). Delete that file to reset uploaded content. The synthetic dataset in `data/` is read-only. DJ analysis caches, SQLite feedback and trained models live in `user_data/analysis/`, `user_data/mix_engine.db` and `user_data/models/`.
 
-**Uploading a real MP3:** in the **Upload** tab, fill in the description (title,
+**Uploading real audio:** in the **Upload** tab, fill in the description (title,
 singer and genre are required) and pick a file in the **Audio file** field. The
-file is copied to `user_data/audio/` and played back in the browser; it is
-**never analyzed**. Delete `user_data/audio/` (and the matching entry in
-`user_library.json`) to remove uploaded audio. See
+file is copied to `user_data/audio/` and played back in the browser. SoundFile's
+bundled libsndfile decodes WAV, FLAC, OGG, AIFF and MP3 directly (no FFmpeg),
+so the DJ Mixing Engine can measure those uploads on demand. Containers not
+supported by libsndfile (e.g. m4a/aac/webm) remain playable in the browser but
+are reported as unavailable for analysis. **Rendered transitions are written as
+WAV or FLAC only** — no MP3 encoding. Delete `user_data/audio/` (and the
+matching entry in `user_library.json`) to remove uploaded audio. See
 [`PUT /api/v1/songs/{song_id}/audio`](#put-apiv1songssong_idaudiofilenametrackmp3)
 for the API equivalent.
 
@@ -160,14 +145,17 @@ The demo seed **s003 / "Neon Rainfall"** is designed to show a different-artist 
 | Playlist creation and song membership | **Implemented** |
 | Local upload persistence (`user_data/user_library.json`) | **Implemented** |
 | Uploaded audio file storage, streaming and seeking (`/audio`) | **Implemented** |
-| Uploaded audio content | **Stored verbatim for playback; never decoded or analyzed** |
+| Uploaded audio content | **Stored verbatim; decoded on demand by the DJ engine** |
+| Recommendation graph BPM, energy, key, segment features | **Synthetic / hand-authored (unchanged contract)** |
 | Song titles, artists, albums, genres, producers | **Synthetic / fictional** |
 | Uploaded song metadata | **User-provided** |
-| BPM, energy, danceability, valence, key | **Hand-authored mock values, not measured** |
-| Uploaded audio numbers | **User-provided or neutral defaults, never measured** |
-| Intro / middle / outro features | **Hand-authored mock values, not audio-derived** |
-| Audio embeddings | **Not used; `null` by default** |
-| Real audio decoding (librosa / Essentia / CLAP) | **Not included** |
+| DJ engine BPM, beat grid, key, chroma, MFCC, spectral, loudness | **Measured from uploaded audio with Librosa/SciPy/SoundFile** |
+| DJ intro / middle / outro boundaries and segment descriptors | **Measured from uploaded audio (energy/novelty segmentation)** |
+| Vocal activity, band-energy and percussive estimates | **Spectral density estimates, NOT stem separation** |
+| Unreliable/missing audio features | **Reported as `null` (never fabricated)** |
+| CLAP / Essentia / Demucs / Rubber Band / FFmpeg | **Not used** (see [LICENSE_AUDIT.md](LICENSE_AUDIT.md)) |
+| ML mixing decision | **Scikit-learn on real user feedback; rule-based fallback until enough valid feedback** |
+| Rendered transition audio | **Playable WAV via SoundFile/NumPy/SciPy/Librosa phase vocoder** |
 
 The API reports this explicitly:
 
@@ -175,9 +163,15 @@ The API reports this explicitly:
 "meta": {
   "data_source": "synthetic",
   "audio_analysis": "simulated",
+  "dj_audio_analysis": "librosa_real_audio",
   "embeddings": "not_used"
 }
 ```
+
+`audio_analysis: "simulated"` describes the **recommendation graph inputs**;
+transition responses additionally carry `analysis_source: "librosa_real_audio"`
+or `"synthetic_metadata"`, `audio_analysis_available`, and
+`decision_source: "ml_model" | "rule_based_fallback"`.
 
 ---
 
@@ -205,14 +199,39 @@ data/songs.json + data/catalog.json
              FastAPI
 ```
 
+### DJ Mixing Engine (6 separated layers)
+
+```text
+Uploaded audio
+      │
+      ▼
+1. Audio Analysis        app/audio_features.py       Librosa/SciPy/SoundFile
+      │  AudioAnalysis + CompatibilityAnalysis
+      ▼
+2. Feature Representation app/dj_features.py         fixed numeric vector
+      │
+      ▼
+3. ML Decision           app/dj_ml.py                Scikit-learn / fallback
+      │  candidate plans from app/transition_planner.py
+      ▼
+4. Plan Validator        app/transition_validator.py geometry, tempo, EQ bounds
+      │
+      ▼
+5. Audio Rendering       app/transition_renderer.py  WAV/FLAC, phase vocoder
+      │
+      ▼
+6. Feedback / Training   app/dj_ml.py                SQLite + versioned joblib
+```
+
 Key design decisions:
 
-- The graph layer knows only IDs and relationships.
+- The graph layer knows only IDs and relationships; recommendation ranking is unchanged by the DJ engine.
 - Audio analyzers know only `Song` objects and segment features.
 - `RecommendationEngine` orchestrates both, so either side can be replaced independently.
 - All scoring weights and tolerances live in `app/config.py`.
 - Mock data is loaded and validated at startup; bad references fail fast.
 - `MusicLibrary` (`app/library.py`) owns the catalog, graph and recommendation engine. Uploads mutate the catalog, rebuild the graph and persist to `user_data/user_library.json`; the synthetic files under `data/` are never modified.
+- The DJ engine caches measurements by audio fingerprint; changing a file invalidates its cache automatically.
 - The frontend is plain HTML/CSS/JS served by FastAPI. It has no build step and no external dependencies.
 
 ### Project layout
@@ -232,6 +251,13 @@ app/
   presenters.py              domain → API response mapping
   library.py                 mutable catalog, uploads, playlists, persistence
   main.py                    FastAPI app and endpoints
+  audio_features.py          real audio measurement, segmentation, compatibility
+  dj_features.py             fixed numeric feature representation for ML
+  dj_service.py              DJMixingService + fingerprinted analysis cache
+  dj_ml.py                   SQLite feedback/dataset, training, ML/fallback
+  transition_planner.py      audio-aware planning + candidate action space
+  transition_validator.py    candidate plan validation
+  transition_renderer.py     WAV/FLAC rendering (SoundFile/NumPy/SciPy/Librosa)
 web/
   index.html                 single-page UI
   styles.css                 UI styling
@@ -242,15 +268,18 @@ data/
 user_data/
   user_library.json          created on first upload (ignored by git)
   audio/                     uploaded audio files, named <song_id>.<ext> (ignored by git)
-  runtime.json               backend API URL published for frontend.exe
+  analysis/                  cached audio measurements by song/fingerprint
+  mix_engine.db              SQLite transition + feedback dataset
+  models/                    versioned joblib Scikit-learn models
+  runtime.json               backend API URL published for frontend.py
 scripts/
   generate_sample_data.py    reproducible synthetic dataset generator
   dataset_report.py          pandas summary of the synthetic dataset
-backend.py                   API-only launcher (backend.exe)
-frontend.py                  UI server + API proxy (frontend.exe)
+frontend.py                  standalone UI server + API proxy
 launcher_utils.py            port fallback, backend discovery, error pausing
 run.py                       all-in-one launcher (run.exe)
-backend.spec / frontend.spec / run.spec   PyInstaller build specs
+run.spec                     PyInstaller build spec for run.exe
+LICENSE_AUDIT.md             dependency/asset license and forbidden-tool audit
 tests/
   test_data_loader.py
   test_metrics.py
@@ -262,6 +291,11 @@ tests/
   test_audio_upload.py
   test_split_servers.py
   test_launcher_utils.py
+  dj_signals.py              deterministic generated-signal helpers
+  test_dj_audio_features.py
+  test_dj_planning.py
+  test_dj_rendering.py
+  test_dj_ml.py
 ```
 
 ---
@@ -448,13 +482,13 @@ curl.exe -X PUT `
 
 - Accepted extensions: `.mp3 .wav .m4a .aac .ogg .oga .opus .flac .webm`
 - Limit: **40 MB** per file (`413` when exceeded)
-- The file is written byte-for-byte to `user_data/audio/<song_id><ext>` and
-  **never decoded or analyzed**. Recommendations still use the typed-in
-  metadata and numbers.
+- The file is written byte-for-byte to `user_data/audio/<song_id><ext>`.
+- Recommendations still use the typed-in metadata and numbers; adding audio
+  does **not** change recommendation graph score inputs.
+- The DJ Mixing Engine decodes and measures the file on demand when you call
+  an audio analysis or transition endpoint (see [DJ Mixing Engine API](#dj-mixing-engine-api)).
 - Uploading again replaces the previous file; the extension may change.
 - `filename` may be omitted; the extension is then guessed from `Content-Type`.
-
-Adding audio does not change the song's score inputs.
 
 ### `GET /api/v1/songs/{song_id}/audio`
 
@@ -485,11 +519,79 @@ segments) with status `201`.
 Uploads can be added directly to a playlist by passing `playlist_id` to
 `POST /api/v1/songs`. Adding the same song twice is a no-op.
 
+### DJ Mixing Engine API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/audio/analyze` | Analyze a song's uploaded audio (`{"song_id": "...", "force": false}`) |
+| `GET` | `/api/v1/audio/analyze/{song_id}` | Return cached real analysis or `404` |
+| `GET` | `/api/v1/audio/analyze/{from}/compatibility/{to}` | Measured outro → intro compatibility |
+| `POST` | `/api/v1/transitions` | Plan a transition (`render: true` writes a WAV) |
+| `GET` | `/api/v1/transitions/{transition_id}/audio` | Stream rendered WAV |
+| `POST` | `/api/v1/transitions/{transition_id}/feedback` | Submit user ratings (1–5 + booleans) |
+| `GET` | `/api/v1/transitions/{transition_id}/feedback` | Read stored feedback |
+| `GET` | `/api/v1/mix-model/status` | Dataset stats, active model version, metrics, fallback status |
+| `POST` | `/api/v1/mix-model/train` | Train/evaluate/version Scikit-learn models on valid feedback |
+| `GET` | `/api/v1/mix-model/dataset` | Detailed dataset summary |
+| `GET` | `/api/v1/mix-model/dataset/export` | Export validated rows as CSV |
+
+Example workflow (after uploading WAV/FLAC audio for two songs):
+
+```powershell
+# 1. Real audio measurement (BPM, beat grid, key, loudness, segments, ...)
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/audio/analyze" `
+  -ContentType "application/json" -Body '{"song_id":"u001"}'
+
+# 2. Plan and render a playable WAV transition using measured outro/intro fit
+$plan = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/transitions" `
+  -ContentType "application/json" `
+  -Body '{"from_song_id":"u001","to_song_id":"u002","render":true,"analyze":true}'
+$plan.decision_source      # "rule_based_fallback" or "ml_model"
+$plan.analysis_source      # "librosa_real_audio" or "synthetic_metadata"
+$plan.audio_url            # streamable WAV endpoint
+
+# 3. Rate the listening experience (real user label, never rule-based output)
+Invoke-RestMethod -Method Post `
+  -Uri "http://127.0.0.1:8000/api/v1/transitions/$($plan.transition_id)/feedback" `
+  -ContentType "application/json" `
+  -Body '{"quality":4,"smoothness":5,"beat_alignment":4,"energy_progression":3,"vocals_clash":false,"would_use":true}'
+
+# 4. Once >= 12 validated feedback examples exist, train a versioned model
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/mix-model/train"
+```
+
+**Measured vs estimated vs unavailable:**
+
+- **Measured:** BPM, beat positions, beat confidence, tempo stability, Camelot key
+  with confidence (only when reliable), chroma, MFCC, spectral centroid/bandwidth/
+  contrast/flatness, RMS, loudness (K-weighted LUFS approximation), peak dBFS,
+  onset strength, zero-crossing rate, intro/middle/outro boundaries and segment
+  descriptors, loudness delta.
+- **Estimates (explicitly labeled):** vocal activity likelihood, vocal-band /
+  low-band / high-band spectral energy, and percussive activity. These are
+  **spectral-density heuristics, not stem separation**.
+- **Unavailable:** features that cannot be measured reliably are `null` with a
+  warning (e.g. key on silence, short files without reliable segmentation).
+- **Replacement mappings:** Essentia-like descriptors → Librosa/SciPy;
+  Rubber Band → Librosa phase vocoder; CLAP → project-specific numeric
+  MFCC/chroma/spectral/rhythm/energy representation with Scikit-learn;
+  FFmpeg → SoundFile/NumPy/SciPy/Librosa (WAV/FLAC output only).
+
+**ML fallback and labels:** until at least 12 validated user-labeled examples
+exist (real audio analysis + real feedback), `decision_source` is
+`"rule_based_fallback"`. After training, `decision_source` becomes `"ml_model"`
+with `model_version`, `predicted_quality` and `model_confidence`. If validation
+metrics fall below thresholds, the service automatically falls back. Rule-based
+planner outputs are **never** used as ground-truth labels; synthetic-metadata
+transitions are excluded from training rows.
+
 ### Web UI
 
 The UI is served at `/` and calls the same API. It offers seed search,
 intent controls, ranked results with factor bars and caveats, a searchable
-library, the upload form, and playlist management.
+library, the upload form, playlist management, and a DJ Mix tab that clearly
+distinguishes real measurements, estimates, missing features and synthetic
+recommendation metadata.
 
 ---
 
@@ -531,7 +633,7 @@ To inspect the catalog and feature ranges with pandas:
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The suite currently has **77 passing tests**. Coverage includes:
+The suite currently has **103 passing tests**. Coverage includes:
 
 - loader validation and referential integrity,
 - tempo half/double-time logic,
@@ -558,22 +660,41 @@ The suite currently has **77 passing tests**. Coverage includes:
 - audio size limits, extension validation and cleanup on delete,
 - audio persistence across restarts and orphan-file scanning,
 - audio players surfacing in the UI, the proxy and recommendations.
+- real audio feature extraction from generated signals (BPM, beats, chroma, MFCC, loudness, spectral descriptors),
+- energy-based intro/middle/outro segmentation and silent/unavailable-feature handling,
+- fingerprinted analysis caching and invalidation on file changes,
+- measured outro → intro compatibility and candidate plan validation,
+- ML feature representation, fallback behavior, train/validation split, metrics, versioned persistence,
+- WAV/FLAC rendering, equal-power crossfade quality, clipping/limiting, phase-vocoder time stretch,
+- mono/stereo and mismatched sample-rate handling,
+- end-to-end API analysis → render → feedback → training and legacy API compatibility.
 
 ---
 
 ## Limitations and next steps
 
-This prototype deliberately stops at structured mock features. To move toward real audio:
+- The **recommendation graph** still uses synthetic/hand-authored BPM, energy,
+  key and segment values for the bundled 24-song demo catalog; uploaded song
+  numbers in `user_library.json` stay as entered (or neutral defaults). The DJ
+  Mixing Engine measures uploaded audio without changing those ranking inputs.
+- Vocal activity, frequency-band energy and percussive activity are **spectral
+  estimates**, not stem separation; there is no source separation model.
+- Key estimation uses chroma/template correlation and is marked unavailable
+  when confidence is low. Beat/intro/outro segmentation is heuristic and works
+  best on music with clear percussive onsets and at least ~4 seconds of audio.
+- Rendering writes **WAV/FLAC only**; no MP3 encoder is bundled.
+- `librosa 0.10.2.post1` pulls in `soxr` (LGPL-2.1-or-later) and `soundfile`
+  bundles `libsndfile` (LGPL-2.1-or-later). Both are reviewed as commercially
+  compatible with distribution obligations documented in
+  [LICENSE_AUDIT.md](LICENSE_AUDIT.md).
+- ML quality depends on real user-labeled feedback; the rule-based fallback
+  remains active until enough validated examples exist and validation metrics
+  pass thresholds.
 
-1. Add an `AudioFeatureProvider` interface that reads audio files.
-2. Implement tempo/key/energy extraction with librosa or Essentia.
-3. Detect intro/middle/outro boundaries with energy or novelty segmentation.
-4. Add CLAP/OpenL3 embeddings and use the existing optional embedding path.
-5. Replace the synthetic JSON with a real catalog while keeping the same domain models.
-6. Replace the JSON user library with SQLite/Postgres and a scheduled graph rebuild.
-7. Add diversity/novelty reranking and per-user feedback.
+Possible next steps (all within the approved permissive stack):
 
-Until then, treat every BPM, energy value, key, and segment feature as **fiction for demonstration**.
-Uploaded audio files are stored byte-for-byte for playback and are never opened
-by the analyzer; uploaded audio numbers are stored exactly as entered (or as
-neutral defaults) and are never measured.
+1. Expand the feedback dataset and add per-user personalization.
+2. Improve segmentation with multi-feature novelty curves.
+3. Add more candidate mixing strategies and learned per-strategy models.
+4. Optionally replace the bundled synthetic catalog with a licensed real catalog
+   while keeping the existing domain models and API contracts.

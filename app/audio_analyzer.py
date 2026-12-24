@@ -2,7 +2,7 @@
 
 All features in the sample dataset are synthetic. These classes implement the
 real comparison logic; they simply receive hand-authored values instead of
-measured audio. A future librosa/Essentia provider can populate the same
+measured audio. A real-audio provider can populate the same
 ``SegmentFeatures`` models without changing this module.
 """
 

@@ -187,7 +187,8 @@ def test_web_ui_offers_an_audio_file_picker(client):
     index = client.get("/").text
     assert 'name="audio"' in index
     assert 'type="file"' in index
-    assert "never analyzed" in index.lower()
+    assert "dj mix" in index.lower()
+    assert "Recommendation ranking uses the description" in index
 
     script = client.get("/static/app.js").text
     assert "/audio?" in script

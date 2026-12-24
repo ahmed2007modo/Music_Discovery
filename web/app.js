@@ -9,6 +9,8 @@
     seedId: null,
     details: {},
     lastRecommendations: [],
+    lastTransition: null,
+    modelStatus: null,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -379,6 +381,16 @@
   $("#recommend-btn").addEventListener("click", getRecommendations);
   const tbtn = $("#transition-btn");
   if (tbtn) tbtn.addEventListener("click", generateTransition);
+  const djTrainBtn = $("#dj-train-btn");
+  if (djTrainBtn) djTrainBtn.addEventListener("click", trainDjModel);
+  for (const selector of ["#transition-from", "#transition-to"]) {
+    const element = $(selector);
+    if (element) element.addEventListener("change", refreshDjAnalysis);
+  }
+  const djResult = $("#transition-result");
+  if (djResult) {
+    djResult.addEventListener("submit", submitTransitionFeedback);
+  }
 
   $("#library-search").addEventListener("input", renderLibrary);
 
@@ -613,6 +625,183 @@
     if (rec) toSel.value = rec.song_id;
   }
 
+  function analysisBadge(analysis, song) {
+    if (analysis && analysis.available) {
+      return '<span class="chip user">real audio analysis</span>';
+    }
+    if (analysis) {
+      return '<span class="chip synth">partial audio analysis</span>';
+    }
+    return song && song.has_audio
+      ? '<span class="chip synth">audio uploaded, not yet analyzed</span>'
+      : '<span class="chip synth">synthetic / user metadata only</span>';
+  }
+
+  function analysisCard(labelText, analysis, song) {
+    if (!analysis) {
+      return `<div class="dj-analysis-side">
+        <strong>${esc(labelText)}</strong>
+        ${analysisBadge(null, song)}
+        <p class="hint">No real audio features available; recommendation metadata is synthetic/user-provided.</p>
+      </div>`;
+    }
+    const warnings = (analysis.warnings || []).map((w) => `<p class="caveat">${esc(w)}</p>`).join("");
+    return `<div class="dj-analysis-side">
+      <strong>${esc(labelText)}</strong> ${analysisBadge(analysis, song)}
+      <div class="chips">
+        <span class="chip">BPM ${fmt(analysis.bpm, 1)}</span>
+        <span class="chip">key ${esc(analysis.key_camelot || "n/a")}</span>
+        <span class="chip">beat conf ${fmt(analysis.beat_confidence)}</span>
+        <span class="chip">outro ${fmt(analysis.outro_rms_dbfs, 1)} dBFS</span>
+        <span class="chip">loudness ${fmt(analysis.loudness_lufs, 1)} LUFS</span>
+        <span class="chip">SR ${esc(analysis.sample_rate)} Hz / ${esc(analysis.channels)}ch</span>
+      </div>
+      ${warnings}
+    </div>`;
+  }
+
+  async function refreshDjAnalysis() {
+    const box = $("#dj-analysis");
+    const badge = $("#dj-source-badge");
+    const fromId = $("#transition-from") && $("#transition-from").value;
+    const toId = $("#transition-to") && $("#transition-to").value;
+    if (!box || !fromId || !toId) return;
+    const byId = Object.fromEntries(state.songs.map((s) => [s.song_id, s]));
+    box.textContent = "Measuring / loading real audio analysis…";
+    try {
+      const [fromAnalysis, toAnalysis] = await Promise.all([
+        api(`/audio/analyze/${encodeURIComponent(fromId)}`).catch(() => null),
+        api(`/audio/analyze/${encodeURIComponent(toId)}`).catch(() => null),
+      ]);
+      let compatibility = null;
+      if (fromAnalysis && toAnalysis) {
+        compatibility = await api(
+          `/audio/analyze/${encodeURIComponent(fromId)}/compatibility/${encodeURIComponent(toId)}`
+        ).catch(() => null);
+      }
+      const factors = compatibility
+        ? Object.entries(compatibility.factors || {})
+            .map(([k, v]) => `<span class="chip">${esc(k)} ${fmt(v)}</span>`)
+            .join("")
+        : "";
+      box.innerHTML = `
+        <div class="dj-analysis-grid">
+          ${analysisCard(esc(byId[fromId]?.title || fromId), fromAnalysis, byId[fromId])}
+          ${analysisCard(esc(byId[toId]?.title || toId), toAnalysis, byId[toId])}
+        </div>
+        ${compatibility ? `<div class="dj-compat"><strong>Measured outro→intro compatibility ${fmt(compatibility.score)}</strong>
+          <div class="chips">${factors}</div>
+          ${(compatibility.warnings || []).map((w) => `<p class="caveat">${esc(w)}</p>`).join("")}
+        </div>` : '<p class="hint">Real compatibility requires measured audio on both tracks.</p>'}`;
+      if (badge) {
+        badge.textContent = compatibility ? "real audio analysis" : "metadata fallback";
+        badge.className = compatibility ? "chip user" : "chip synth";
+      }
+    } catch (error) {
+      box.innerHTML = `<p class="caveat">${esc(error.message)}</p>`;
+    }
+  }
+
+  async function refreshModelStatus() {
+    const box = $("#dj-model-status");
+    if (!box) return;
+    try {
+      state.modelStatus = await api("/mix-model/status");
+      const d = state.modelStatus.dataset;
+      const metrics = state.modelStatus.metrics || {};
+      const metricText = state.modelStatus.trained
+        ? ` | version ${esc(state.modelStatus.active_version)}, validation MAE ${fmt(metrics.quality_mae)}`
+        : "";
+      box.textContent = `Mixing decision: ${state.modelStatus.fallback_active ? "rule-based fallback" : "trained ML model"}${metricText} | ${d.valid_examples}/${d.min_examples_required} valid feedback examples`;
+    } catch (_) { /* status is informational */ }
+  }
+
+  async function trainDjModel() {
+    const btn = $("#dj-train-btn");
+    const status = $("#transition-status");
+    if (!btn) return;
+    btn.disabled = true;
+    status.textContent = "Training and evaluating Scikit-learn models…";
+    try {
+      const result = await api("/mix-model/train", { method: "POST" });
+      status.textContent = `Trained ${result.version} (quality MAE ${fmt(result.metrics.quality_mae)}).`;
+      toast(status.textContent);
+      await refreshModelStatus();
+    } catch (error) {
+      status.textContent = "Training not ready.";
+      toast(error.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function ratingField(name, labelText) {
+    return `<label class="field"><span>${esc(labelText)}</span>
+      <select name="${name}">
+        <option value="5">5 — excellent</option>
+        <option value="4">4 — good</option>
+        <option value="3" selected>3 — okay</option>
+        <option value="2">2 — rough</option>
+        <option value="1">1 — bad</option>
+      </select></label>`;
+  }
+
+  function renderFeedbackForm(plan) {
+    if (!plan.transition_id || !plan.rendered) {
+      return '<p class="hint">Feedback is available after a playable transition is rendered.</p>';
+    }
+    return `<form class="dj-feedback" data-transition-id="${esc(plan.transition_id)}">
+      <h3>Rate this transition</h3>
+      <div class="field-row">
+        ${ratingField("quality", "Overall quality")}
+        ${ratingField("smoothness", "Smoothness")}
+      </div>
+      <div class="field-row">
+        ${ratingField("beat_alignment", "Beat alignment")}
+        ${ratingField("energy_progression", "Energy progression")}
+      </div>
+      <div class="field-row">
+        <label class="check"><input type="checkbox" name="vocals_clash" /> Vocals clash</label>
+        <label class="check"><input type="checkbox" name="would_use" checked /> I would use this transition</label>
+      </div>
+      <label class="field"><span>Notes (optional)</span>
+        <input name="notes" type="text" maxlength="1000" placeholder="What worked or didn't?" /></label>
+      <button class="ghost" type="submit">Save feedback for training</button>
+      <span class="hint dj-feedback-status"></span>
+    </form>`;
+  }
+
+  async function submitTransitionFeedback(event) {
+    const form = event.target.closest("form.dj-feedback");
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const payload = {
+      quality: Number(data.get("quality")),
+      smoothness: Number(data.get("smoothness")),
+      beat_alignment: Number(data.get("beat_alignment")),
+      energy_progression: Number(data.get("energy_progression")),
+      vocals_clash: data.has("vocals_clash"),
+      would_use: data.has("would_use"),
+      notes: String(data.get("notes") || ""),
+    };
+    const statusEl = $(".dj-feedback-status", form);
+    const id = form.dataset.transitionId;
+    statusEl.textContent = "Saving feedback…";
+    try {
+      await api(`/transitions/${encodeURIComponent(id)}/feedback`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      statusEl.textContent = "Feedback saved as a training example.";
+      toast("Feedback saved. Train the model once enough examples exist.");
+      await refreshModelStatus();
+    } catch (error) {
+      statusEl.textContent = error.message;
+      toast(error.message, true);
+    }
+  }
+
   async function generateTransition() {
     const fromId = $("#transition-from").value;
     const toId = $("#transition-to").value;
@@ -628,19 +817,21 @@
       return;
     }
     btn.disabled = true;
-    btn.textContent = "Generating transition?";
-    status.textContent = "Analyzing outro/intro and rendering audio?";
-    out.innerHTML = '<p class="muted">Working?</p>';
+    btn.textContent = "Analyzing & rendering…";
+    status.textContent = "Measuring audio features, planning transition, rendering WAV…";
+    out.innerHTML = '<p class="muted">Working — this performs real audio analysis and rendering.</p>';
     try {
       const result = await api("/transitions", {
         method: "POST",
-        body: JSON.stringify({ from_song_id: fromId, to_song_id: toId, render: true }),
+        body: JSON.stringify({ from_song_id: fromId, to_song_id: toId, render: true, analyze: true }),
       });
+      state.lastTransition = result;
       renderTransitionResult(result);
       status.textContent = result.rendered ? "Transition audio ready." : "Plan ready (audio not rendered).";
+      await Promise.all([refreshDjAnalysis(), refreshModelStatus()]);
     } catch (error) {
       out.innerHTML = `<p class="caveat">${esc(error.message)}</p>`;
-      status.textContent = "Transition failed.";
+      status.textContent = "Transition failed (no silent fallback).";
       toast(error.message, true);
     } finally {
       btn.disabled = false;
@@ -652,31 +843,44 @@
     const out = $("#transition-result");
     const reasons = (plan.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("");
     const warnings = (plan.warnings || []).map((w) => `<p class="caveat">${esc(w)}</p>`).join("");
+    const renderNotes = (plan.render_notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
     const player = plan.audio_url
       ? `<audio class="mini-player transition-player" controls preload="none" src="${esc(plan.audio_url)}"></audio>`
       : `<p class="hint">No rendered audio file available.</p>`;
     const gain = plan.volume_automation && plan.volume_automation.to_gain_db !== undefined
       ? `${Number(plan.volume_automation.to_gain_db).toFixed(2)} dB`
       : "n/a";
+    const decisionChip = plan.decision_source === "ml_model"
+      ? `<span class="chip user">ML model ${esc(plan.model_version || "")}</span>`
+      : '<span class="chip synth">rule-based fallback</span>';
+    const analysisChip = plan.audio_analysis_available
+      ? '<span class="chip user">measured outro/intro audio</span>'
+      : '<span class="chip synth">synthetic / user metadata</span>';
     out.innerHTML = `
       <div class="transition-meta">
         <div class="chips">
+          ${decisionChip}
+          ${analysisChip}
           <span class="chip">technique: ${esc(plan.technique)}</span>
           <span class="chip">overlap ${fmt(plan.overlap_sec, 2)}s</span>
           <span class="chip">start @ ${fmt(plan.transition_start_sec, 2)}s</span>
           <span class="chip">tempo factor ${fmt(plan.tempo_factor, 4)}x</span>
           <span class="chip">key ${plan.key_score == null ? "n/a" : fmt(plan.key_score)}</span>
-          <span class="chip">vocals ${esc(plan.vocal_overlap_risk)}</span>
+          <span class="chip">vocals ${esc(plan.vocal_overlap_risk)} (estimate)</span>
           <span class="chip">bass clash ${esc(plan.bass_clash_risk)}</span>
           <span class="chip">next gain ${esc(gain)}</span>
+          ${plan.predicted_quality != null ? `<span class="chip">predicted quality ${fmt(plan.predicted_quality, 2)}/5</span>` : ""}
+          ${plan.model_confidence != null ? `<span class="chip">would-use prob ${fmt(plan.model_confidence)}</span>` : ""}
         </div>
         ${player}
         <details class="why" open>
           <summary>Transition plan</summary>
-          <p class="summary-text"><strong>${esc(plan.from_title)}</strong> ? <strong>${esc(plan.to_title)}</strong> (${fmt(plan.compatibility_score)} compatibility)</p>
+          <p class="summary-text"><strong>${esc(plan.from_title)}</strong> → <strong>${esc(plan.to_title)}</strong> (${fmt(plan.compatibility_score)} compatibility)</p>
           <ul class="why-list">${reasons}</ul>
+          ${renderNotes ? `<ul class="why-list">${renderNotes}</ul>` : ""}
           ${warnings}
         </details>
+        ${renderFeedbackForm(plan)}
       </div>`;
   }
 
@@ -691,6 +895,7 @@
     renderLibrary();
     renderPlaylists();
     populateTransitionSelects();
+    await Promise.all([refreshDjAnalysis(), refreshModelStatus()]);
   }
 
   async function init() {
@@ -713,6 +918,7 @@
         selectSeed(preferred.song_id);
         populateTransitionSelects(preferred.song_id);
       }
+      await Promise.all([refreshDjAnalysis(), refreshModelStatus()]);
     } catch (error) {
       toast(`Could not load the library: ${error.message}`, true);
     }

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.config import (
@@ -17,7 +17,9 @@ from app.config import (
     VERSION,
     Settings,
 )
+from app.audio_features import AudioAnalysis, CompatibilityAnalysis
 from app.data_loader import DataValidationError
+from app.dj_ml import MixModelError
 from app.library import (
     AUDIO_MEDIA_TYPES,
     LibraryError,
@@ -31,8 +33,15 @@ from app.presenters import (
     song_summary,
 )
 from app.schemas import (
+    AudioAnalysisRequest,
+    AudioAnalysisSummaryOut,
+    CompatibilityOut,
+    DatasetStatsOut,
+    FeedbackIn,
+    FeedbackOut,
     HealthOut,
     MetaOut,
+    ModelStatusOut,
     PlaylistAddSongRequest,
     PlaylistCreateRequest,
     PlaylistOut,
@@ -41,9 +50,47 @@ from app.schemas import (
     SongCreateRequest,
     SongDetailOut,
     SongSummaryOut,
+    TrainingResultOut,
     TransitionPlanOut,
     TransitionRequest,
 )
+
+
+def _analysis_summary(analysis: AudioAnalysis | None) -> AudioAnalysisSummaryOut | None:
+    if analysis is None:
+        return None
+    intro = analysis.segments.get("intro")
+    outro = analysis.segments.get("outro")
+    return AudioAnalysisSummaryOut(
+        status="real_audio_analysis",
+        available=analysis.is_available,
+        sample_rate=analysis.sample_rate,
+        channels=analysis.channels,
+        duration_sec=analysis.duration_sec,
+        bpm=analysis.bpm,
+        beat_confidence=analysis.beat_confidence,
+        tempo_stability=analysis.tempo_stability,
+        key_camelot=analysis.key_camelot,
+        key_confidence=analysis.key_confidence,
+        loudness_lufs=analysis.loudness_lufs,
+        peak_dbfs=analysis.peak_dbfs,
+        spectral_centroid_hz=analysis.spectral_centroid_hz,
+        spectral_bandwidth_hz=analysis.spectral_bandwidth_hz,
+        spectral_contrast=analysis.spectral_contrast,
+        zero_crossing_rate=analysis.zero_crossing_rate,
+        segment_boundaries_sec=analysis.segment_boundaries_sec,
+        intro_rms_dbfs=intro.rms_dbfs if intro else None,
+        outro_rms_dbfs=outro.rms_dbfs if outro else None,
+        intro_vocal_likelihood=intro.vocal_activity_likelihood if intro else None,
+        outro_vocal_likelihood=outro.vocal_activity_likelihood if outro else None,
+        warnings=list(analysis.warnings),
+    )
+
+
+def _compatibility_out(compat: CompatibilityAnalysis | None) -> CompatibilityOut | None:
+    if compat is None:
+        return None
+    return CompatibilityOut(**compat.to_dict())
 
 
 def create_app(settings: Settings = SETTINGS) -> FastAPI:
@@ -97,6 +144,10 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
                 "recommendations": "/api/v1/recommendations",
                 "playlists": "/api/v1/playlists",
                 "transition": "POST/GET /api/v1/transitions",
+                "analyze_audio": "POST /api/v1/audio/analyze",
+                "transition_feedback": "POST /api/v1/transitions/{transition_id}/feedback",
+                "mix_model_status": "GET /api/v1/mix-model/status",
+                "train_mix_model": "POST /api/v1/mix-model/train",
             },
             "data_source": DATA_SOURCE,
             "audio_analysis": AUDIO_ANALYSIS,
@@ -329,7 +380,120 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Transition render failed: {exc}") from exc
 
-        return TransitionPlanOut(**plan.to_dict(), rendered=rendered, audio_url=audio_url, transition_id=transition_id)
+        return TransitionPlanOut(
+            **plan.to_dict(),
+            rendered=rendered,
+            audio_url=audio_url,
+            transition_id=transition_id,
+            from_analysis=_analysis_summary(library.get_analysis(payload.from_song_id)),
+            to_analysis=_analysis_summary(library.get_analysis(payload.to_song_id)),
+            compatibility_analysis=_compatibility_out(
+                library.compatibility(payload.from_song_id, payload.to_song_id)
+            ),
+        )
+
+    @app.post("/api/v1/audio/analyze", response_model=AudioAnalysisSummaryOut)
+    def analyze_audio(payload: AudioAnalysisRequest, request: Request) -> AudioAnalysisSummaryOut:
+        library: MusicLibrary = request.app.state.library
+        try:
+            analysis = library.analyze_song(payload.song_id, force=payload.force)
+        except NotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except LibraryError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if analysis is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"No readable uploaded audio stored for song {payload.song_id!r}.",
+            )
+        summary = _analysis_summary(analysis)
+        assert summary is not None
+        return summary
+
+    @app.get("/api/v1/audio/analyze/{song_id}", response_model=AudioAnalysisSummaryOut)
+    def get_audio_analysis(song_id: str, request: Request) -> AudioAnalysisSummaryOut:
+        library: MusicLibrary = request.app.state.library
+        if song_id not in library.catalog.songs:
+            raise HTTPException(status_code=404, detail=f"Unknown song {song_id!r}")
+        summary = _analysis_summary(library.get_analysis(song_id))
+        if summary is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No audio analysis cached for song {song_id!r}; run POST /api/v1/audio/analyze.",
+            )
+        return summary
+
+    @app.get(
+        "/api/v1/audio/analyze/{song_id}/compatibility/{other_song_id}",
+        response_model=CompatibilityOut,
+    )
+    def get_compatibility(song_id: str, other_song_id: str, request: Request) -> CompatibilityOut:
+        library: MusicLibrary = request.app.state.library
+        try:
+            compat = library.compatibility(song_id, other_song_id)
+        except (NotFoundError, LibraryError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if compat is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Real audio compatibility requires readable uploaded audio for both songs.",
+            )
+        return CompatibilityOut(**compat.to_dict())
+
+    @app.post(
+        "/api/v1/transitions/{transition_id}/feedback",
+        response_model=FeedbackOut,
+        status_code=201,
+    )
+    def submit_transition_feedback(
+        transition_id: str, payload: FeedbackIn, request: Request
+    ) -> FeedbackOut:
+        library: MusicLibrary = request.app.state.library
+        try:
+            record = library.dj.add_feedback(transition_id, payload.model_dump())
+        except MixModelError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return FeedbackOut(**record)
+
+    @app.get("/api/v1/transitions/{transition_id}/feedback", response_model=FeedbackOut)
+    def get_transition_feedback(transition_id: str, request: Request) -> FeedbackOut:
+        library: MusicLibrary = request.app.state.library
+        record = library.dj.feedback_store.get_feedback(transition_id)
+        if record is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No feedback recorded for transition {transition_id!r}",
+            )
+        return FeedbackOut(**record)
+
+    @app.get("/api/v1/mix-model/status", response_model=ModelStatusOut)
+    def mix_model_status(request: Request) -> ModelStatusOut:
+        library: MusicLibrary = request.app.state.library
+        return ModelStatusOut(**library.dj.status())
+
+    @app.post("/api/v1/mix-model/train", response_model=TrainingResultOut)
+    def train_mix_model(request: Request) -> TrainingResultOut:
+        library: MusicLibrary = request.app.state.library
+        try:
+            result = library.dj.train()
+        except MixModelError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return TrainingResultOut(**result)
+
+    @app.get("/api/v1/mix-model/dataset", response_model=DatasetStatsOut)
+    def mix_dataset_stats(request: Request) -> DatasetStatsOut:
+        library: MusicLibrary = request.app.state.library
+        return DatasetStatsOut(**library.dj.dataset_stats())
+
+    @app.get("/api/v1/mix-model/dataset/export")
+    def export_mix_dataset(request: Request) -> Response:
+        library: MusicLibrary = request.app.state.library
+        csv_text = library.dj.export_csv()
+        return Response(
+            content=csv_text,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="mix_training_dataset.csv"'},
+        )
 
     @app.get("/api/v1/transitions/audio")
     def get_transition_audio(
@@ -346,14 +510,15 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         path = library.transition_file(transition_id)
         if path is None:
             try:
-                plan, path = library.render_transition(from_song_id, to_song_id)
+                _, path = library.render_transition(from_song_id, to_song_id)
             except NotFoundError as exc:
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
             except LibraryError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             except Exception as exc:
                 raise HTTPException(status_code=500, detail=f"Transition render failed: {exc}") from exc
-        return FileResponse(path, media_type="audio/mpeg", filename=path.name)
+        media_type = AUDIO_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+        return FileResponse(path, media_type=media_type, filename=path.name)
 
     @app.get("/api/v1/transitions/{transition_id}/audio")
     def get_transition_audio_by_id(transition_id: str, request: Request) -> FileResponse:
@@ -361,7 +526,8 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         path = library.transition_file(transition_id)
         if path is None:
             raise HTTPException(status_code=404, detail=f"Unknown transition {transition_id!r}")
-        return FileResponse(path, media_type="audio/mpeg", filename=path.name)
+        media_type = AUDIO_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+        return FileResponse(path, media_type=media_type, filename=path.name)
     @app.get("/api/v1/playlists", response_model=list[PlaylistOut])
     def list_playlists(request: Request) -> list[PlaylistOut]:
         library: MusicLibrary = request.app.state.library

@@ -379,3 +379,14 @@ details.why .summary-text { margin: 0.5rem 0; font-size: 0.88rem; color: #c9d2e6
 .transition-inline { margin-top: 0.7rem; }
 .transition-player { margin-top: 0.7rem; max-width: 520px; }
 .transition-meta .chips { margin-bottom: 0.5rem; }
+.dj-analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; }
+.dj-analysis-side { border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.8rem; background: rgba(255,255,255,0.02); }
+.dj-analysis-side strong { display: inline-block; margin-right: 0.4rem; }
+.dj-compat { margin-top: 0.8rem; padding: 0.7rem 0.8rem; border: 1px solid rgba(34, 211, 238, 0.25); border-radius: 10px; background: rgba(34, 211, 238, 0.04); }
+.dj-feedback { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+.dj-feedback h3 { font-size: 0.92rem; margin-bottom: 0.6rem; }
+.dj-feedback .check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.dj-feedback button { width: auto; margin-top: 0.6rem; }
+@media (max-width: 720px) {
+  .dj-analysis-grid { grid-template-columns: 1fr; }
+}

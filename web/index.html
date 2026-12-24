@@ -22,7 +22,7 @@
       <button class="tab" data-tab="upload">Upload</button>
       <button class="tab" data-tab="playlists">Playlists</button>
     </nav>
-    <span class="data-badge" title="No real audio is decoded or analyzed">synthetic data</span>
+    <span class="data-badge" title="Recommendation graph uses synthetic/hand-authored features; the DJ panel measures uploaded audio">synthetic catalog</span>
   </header>
 
   <main>
@@ -97,7 +97,7 @@
             </label>
           </div>
           <button id="recommend-btn" class="primary" type="button">Get recommendations</button>
-          <p class="hint">Scores use synthetic or user-provided features. No audio is analyzed.</p>
+          <p class="hint">Recommendation scores use synthetic or user-provided features, not audio analysis. The AI DJ Transition panel below measures uploaded audio.</p>
         </div>
 
         <div class="card" id="seed-card">
@@ -112,9 +112,10 @@
       <div class="card transition-card" id="transition-card">
         <div class="transition-head">
           <div>
-            <h2>DJ Transition</h2>
-            <p class="hint">Generate a real playable transition between the current seed and a recommended song. Uses outro/intro analysis, BPM/key/energy checks, EQ, loudness gain automation, and a fade fallback.</p>
+            <h2>AI DJ Transition</h2>
+            <p class="hint">Real audio analysis (Librosa/SoundFile/SciPy) measures BPM, beat grid, key, energy, spectral and vocal-activity estimates on uploaded files. Recommendation scores remain synthetic/user metadata. Mixing decisions use a feedback-trained model with an explicit rule-based fallback.</p>
           </div>
+          <span class="chip synth" id="dj-source-badge">analysis pending</span>
         </div>
         <div class="field-row">
           <label class="field">
@@ -126,10 +127,13 @@
             <select id="transition-to"></select>
           </label>
         </div>
+        <div id="dj-analysis" class="dj-analysis muted">Select two uploaded songs to inspect their measured audio features.</div>
         <div class="transition-actions">
           <button id="transition-btn" class="primary" type="button">Generate transition audio</button>
+          <button id="dj-train-btn" class="ghost" type="button">Train ML model</button>
           <span id="transition-status" class="hint"></span>
         </div>
+        <div id="dj-model-status" class="hint"></div>
         <div id="transition-result" class="transition-result muted">Pick two songs with uploaded audio to render a transition.</div>
       </div>
     </section>
@@ -179,8 +183,8 @@
           </label>
           <p class="hint">
             The file is stored locally in <code>user_data/audio</code> and played back by your
-            browser. It is <strong>never analyzed</strong> — recommendations use the description
-            and numbers you type here.
+            browser. Recommendation ranking uses the description and numbers you type here;
+            the <strong>DJ Mix</strong> tab measures the uploaded audio on demand with Librosa.
           </p>
 
           <details class="optional">
@@ -213,7 +217,7 @@
           </label>
 
           <button class="primary" type="submit">Upload song</button>
-          <p class="hint">Uploaded audio values are stored as provided (or neutral defaults). They are never analyzed.</p>
+          <p class="hint">Uploaded recommendation numbers are stored as provided (or neutral defaults) and are not overwritten by audio analysis.</p>
         </form>
 
         <div class="card">

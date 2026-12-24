@@ -5,8 +5,10 @@ persisted to ``user_library.json`` next to the app (or next to the executable
 in a frozen build) and merged into the in-memory catalog on startup.
 
 An uploaded song may also have one audio file stored under ``user_data/audio``.
-The file is kept for playback only: it is never decoded, and no audio feature is
-measured. Unanswered audio fields fall back to neutral defaults.
+Recommendation scoring still uses synthetic or user-provided metadata only; the
+separate DJ mixing engine (``app/dj_service.py``) measures real audio features
+on demand from that file. Unanswered recommendation fields fall back to neutral
+defaults.
 """
 
 from __future__ import annotations
@@ -18,8 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.audio_analyzer import AudioAnalyzer
+from app.audio_features import AudioAnalysis, AudioAnalysisError, CompatibilityAnalysis
 from app.config import SETTINGS, Settings
 from app.data_loader import DataValidationError, load_catalog, validate_catalog
+from app.dj_ml import MixModelError
+from app.dj_service import DJMixingService
 from app.graph_engine import GraphEngine
 from app.metrics import clamp
 from app.models import (
@@ -40,7 +45,7 @@ from app.recommendation_engine import RecommendationEngine
 from app.schemas import SongCreateRequest
 from app.transition_analyzer import TransitionAnalyzer
 from app.transition_planner import TransitionPlanner, TransitionPlan
-from app.transition_renderer import TransitionRenderer, TransitionRenderError
+from app.transition_renderer import RenderResult, TransitionRenderer, TransitionRenderError
 
 
 class LibraryError(ValueError):
@@ -133,10 +138,8 @@ class MusicLibrary:
         self.graph = GraphEngine(self.catalog, settings)
         self.transition_analyzer = TransitionAnalyzer(settings)
         self.transition_planner = TransitionPlanner(self.transition_analyzer)
-        self.transition_renderer = TransitionRenderer(
-            ffmpeg_bin=settings.ffmpeg_bin,
-            ffprobe_bin=settings.ffprobe_bin,
-        )
+        self.dj = DJMixingService(settings)
+        self.transition_renderer = self.dj.renderer
         self.engine = RecommendationEngine(
             catalog=self.catalog,
             graph=self.graph,
@@ -504,7 +507,7 @@ class MusicLibrary:
         return sorted(self.playlists.values(), key=lambda item: item.playlist_id)
 
     # ------------------------------------------------------------------
-    # Uploaded audio files (playback only, never analyzed)
+    # Uploaded audio files (playback + on-demand real DJ analysis)
     # ------------------------------------------------------------------
     def _scan_audio_files(self) -> dict[str, Path]:
         """Map song id -> stored audio file, ignoring stale/unknown files."""
@@ -543,8 +546,9 @@ class MusicLibrary:
     def save_audio(self, song_id: str, filename: str, data: bytes) -> Path:
         """Store bytes for ``song_id``; replaces any previous file.
 
-        The content is not inspected: the extension is validated so the browser
-        receives a sensible media type, then the bytes are written verbatim.
+        The extension is validated so the browser receives a sensible media
+        type, then the bytes are written verbatim. Any cached DJ audio analysis
+        for this song is invalidated when the file changes.
         """
 
         suffix = Path(filename or "").suffix.lower()
@@ -572,6 +576,7 @@ class MusicLibrary:
             temporary.write_bytes(data)
             temporary.replace(target)
             self._audio_files[song_id] = target
+            self.dj.analysis_cache.clear(song_id)
             return target
 
     def delete_audio(self, song_id: str) -> None:
@@ -579,6 +584,7 @@ class MusicLibrary:
             path = self._audio_files.pop(song_id, None)
             if path is None:
                 raise NotFoundError(f"No audio stored for song {song_id!r}")
+            self.dj.analysis_cache.clear(song_id)
             try:
                 path.unlink()
             except OSError:
@@ -588,10 +594,6 @@ class MusicLibrary:
         self.graph = GraphEngine(self.catalog, self.settings)
         self.transition_analyzer = TransitionAnalyzer(self.settings)
         self.transition_planner = TransitionPlanner(self.transition_analyzer)
-        self.transition_renderer = TransitionRenderer(
-            ffmpeg_bin=self.settings.ffmpeg_bin,
-            ffprobe_bin=self.settings.ffprobe_bin,
-        )
         self.engine = RecommendationEngine(
             catalog=self.catalog,
             graph=self.graph,
@@ -611,56 +613,96 @@ class MusicLibrary:
     # ------------------------------------------------------------------
     def _transition_key(self, from_song_id: str, to_song_id: str, plan: TransitionPlan) -> str:
         # Include key plan parameters so changed plans don't reuse stale audio.
+        model_tag = (plan.model_version or "fallback").replace("-", "_")
         return (
             f"{from_song_id}__to__{to_song_id}__{plan.technique}__"
-            f"{int(plan.overlap_sec * 1000)}ms__{int(plan.tempo_factor * 10000)}"
+            f"{int(plan.overlap_sec * 1000)}ms__{int(plan.tempo_factor * 10000)}__"
+            f"{plan.analysis_source}__{model_tag}"
         )
 
     def transition_file(self, transition_id: str) -> Path | None:
-        path = self.settings.transitions_dir / f"{transition_id}.mp3"
-        return path if path.is_file() else None
+        for suffix in (".wav", ".mp3"):
+            path = self.settings.transitions_dir / f"{transition_id}{suffix}"
+            if path.is_file():
+                return path
+        return None
+
+    def analyze_song(self, song_id: str, *, force: bool = False) -> AudioAnalysis | None:
+        if song_id not in self.catalog.songs:
+            raise NotFoundError(f"Unknown song {song_id!r}")
+        with self._lock:
+            try:
+                return self.dj.analyze(song_id, self.audio_file(song_id), force=force)
+            except AudioAnalysisError as exc:
+                raise LibraryError(str(exc)) from exc
+
+    def get_analysis(self, song_id: str) -> AudioAnalysis | None:
+        with self._lock:
+            return self.dj.get_analysis(song_id, self.audio_file(song_id))
+
+    def compatibility(
+        self, from_song_id: str, to_song_id: str
+    ) -> CompatibilityAnalysis | None:
+        with self._lock:
+            return self.dj.compatibility(
+                from_song_id,
+                self.audio_file(from_song_id),
+                to_song_id,
+                self.audio_file(to_song_id),
+            )
 
     def plan_transition(self, from_song_id: str, to_song_id: str) -> TransitionPlan:
         if from_song_id not in self.catalog.songs:
             raise NotFoundError(f"Unknown song {from_song_id!r}")
         if to_song_id not in self.catalog.songs:
             raise NotFoundError(f"Unknown song {to_song_id!r}")
-        from_song = self.catalog.songs[from_song_id]
-        to_song = self.catalog.songs[to_song_id]
-        from_audio = self.audio_file(from_song_id)
-        to_audio = self.audio_file(to_song_id)
-        from_dur = self.transition_renderer.probe_duration(from_audio) if from_audio else None
-        to_dur = self.transition_renderer.probe_duration(to_audio) if to_audio else None
-        from_loudness = self.transition_renderer.probe_loudness_db(from_audio) if from_audio else None
-        to_loudness = self.transition_renderer.probe_loudness_db(to_audio) if to_audio else None
-        return self.transition_planner.plan(
-            from_song,
-            to_song,
-            from_duration_sec=from_dur,
-            to_duration_sec=to_dur,
-            from_loudness_db=from_loudness,
-            to_loudness_db=to_loudness,
-            can_render_audio=bool(from_audio and to_audio),
-        )
+        with self._lock:
+            try:
+                return self.dj.plan(
+                    self.catalog.songs[from_song_id],
+                    self.catalog.songs[to_song_id],
+                    self.audio_file(from_song_id),
+                    self.audio_file(to_song_id),
+                )
+            except AudioAnalysisError as exc:
+                raise LibraryError(str(exc)) from exc
 
     def render_transition(self, from_song_id: str, to_song_id: str) -> tuple[TransitionPlan, Path]:
-        plan = self.plan_transition(from_song_id, to_song_id)
-        from_audio = self.audio_file(from_song_id)
-        to_audio = self.audio_file(to_song_id)
-        if from_audio is None or to_audio is None:
-            raise LibraryError(
-                "Both songs must have uploaded audio files before a playable transition can be rendered."
+        with self._lock:
+            plan = self.plan_transition(from_song_id, to_song_id)
+            from_audio = self.audio_file(from_song_id)
+            to_audio = self.audio_file(to_song_id)
+            if from_audio is None or to_audio is None:
+                raise LibraryError(
+                    "Both songs must have uploaded audio files before a playable transition can be rendered."
+                )
+            transition_id = self._transition_key(from_song_id, to_song_id, plan)
+            output = self.settings.transitions_dir / f"{transition_id}.wav"
+            result: RenderResult | None = None
+            if not output.exists():
+                result = self.dj.render(
+                    from_audio=from_audio,
+                    to_audio=to_audio,
+                    plan=plan,
+                    output_path=output,
+                )
+            else:
+                result = RenderResult(
+                    output_path=output,
+                    duration_sec=self.dj.renderer.probe_duration(output) or 0.0,
+                )
+            plan = TransitionPlan(
+                **{**plan.to_dict(), "render_notes": list(result.quality_notes)}
             )
-        transition_id = self._transition_key(from_song_id, to_song_id, plan)
-        output = self.settings.transitions_dir / f"{transition_id}.mp3"
-        if not output.exists():
-            self.transition_renderer.render(
-                from_audio=from_audio,
-                to_audio=to_audio,
-                plan=plan,
+            self.dj.record_transition(
+                transition_id,
+                plan,
+                from_audio,
+                to_audio,
                 output_path=output,
+                render_success=True,
             )
-        return plan, output
+            return plan, output
 
     def transition_audio_url(self, transition_id: str) -> str:
         return f"/api/v1/transitions/{transition_id}/audio"

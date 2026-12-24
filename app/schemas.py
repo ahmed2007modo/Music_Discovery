@@ -141,6 +141,7 @@ class TransitionRequest(APIModel):
     from_song_id: str = Field(min_length=1)
     to_song_id: str = Field(min_length=1)
     render: bool = True
+    analyze: bool = True
 
 
 class KeyOut(APIModel):
@@ -278,6 +279,120 @@ class TransitionPlanOut(APIModel):
     rendered: bool = False
     audio_url: str | None = None
     transition_id: str | None = None
+    # AI DJ engine fields
+    decision_source: str = "rule_based_fallback"
+    analysis_source: str = "synthetic_metadata"
+    audio_analysis_available: bool = False
+    model_version: str | None = None
+    predicted_quality: float | None = None
+    model_confidence: float | None = None
+    beat_alignment: float | None = None
+    harmonic_score: float | None = None
+    spectral_score: float | None = None
+    tempo_ratio: float | None = None
+    half_double_time: bool = False
+    render_notes: list[str] = Field(default_factory=list)
+    from_analysis: "AudioAnalysisSummaryOut | None" = None
+    to_analysis: "AudioAnalysisSummaryOut | None" = None
+    compatibility_analysis: "CompatibilityOut | None" = None
+
+
+class AudioAnalysisSummaryOut(APIModel):
+    """Real measured descriptors for one uploaded audio file."""
+
+    status: str = "real_audio_analysis"
+    available: bool
+    sample_rate: int
+    channels: int
+    duration_sec: float
+    bpm: float | None = None
+    beat_confidence: float | None = None
+    tempo_stability: float | None = None
+    key_camelot: str | None = None
+    key_confidence: float | None = None
+    loudness_lufs: float | None = None
+    peak_dbfs: float | None = None
+    spectral_centroid_hz: float | None = None
+    spectral_bandwidth_hz: float | None = None
+    spectral_contrast: float | None = None
+    zero_crossing_rate: float | None = None
+    segment_boundaries_sec: list[float] = Field(default_factory=list)
+    intro_rms_dbfs: float | None = None
+    outro_rms_dbfs: float | None = None
+    intro_vocal_likelihood: float | None = None
+    outro_vocal_likelihood: float | None = None
+    warnings: list[str] = Field(default_factory=list)
+
+
+class AudioAnalysisRequest(APIModel):
+    song_id: str = Field(min_length=1)
+    force: bool = False
+
+
+class CompatibilityOut(APIModel):
+    score: float
+    factors: dict[str, float]
+    tempo_ratio: float | None = None
+    beat_alignment: float | None = None
+    bpm_score: float | None = None
+    harmonic_score: float | None = None
+    energy_score: float | None = None
+    spectral_score: float | None = None
+    loudness_delta_db: float | None = None
+    vocal_overlap_risk: str
+    bass_clash_risk: str
+    half_double_time: bool = False
+    warnings: list[str] = Field(default_factory=list)
+
+
+class FeedbackIn(APIModel):
+    quality: int = Field(ge=1, le=5)
+    smoothness: int = Field(ge=1, le=5)
+    beat_alignment: int = Field(ge=1, le=5)
+    energy_progression: int = Field(ge=1, le=5)
+    vocals_clash: bool
+    would_use: bool
+    notes: str = Field(default="", max_length=1000)
+
+
+class FeedbackOut(FeedbackIn):
+    transition_id: str
+    created_at: str
+    feedback_id: int | None = None
+
+
+class DatasetStatsOut(APIModel):
+    transitions: int
+    feedback_count: int
+    valid_examples: int
+    invalid_examples: int
+    ready_for_training: bool
+    min_examples_required: int
+    quality_mean: float | None = None
+    would_use_rate: float | None = None
+    technique_counts: dict[str, int] = Field(default_factory=dict)
+
+
+class ModelStatusOut(APIModel):
+    trained: bool
+    fallback_active: bool
+    active_version: str | None
+    dataset: DatasetStatsOut
+    metrics: dict[str, float] = Field(default_factory=dict)
+    model_type: str = "sklearn_random_forest"
+    feature_count: int = 0
+    trained_at: str | None = None
+    versions: list[str] = Field(default_factory=list)
+
+
+class TrainingResultOut(APIModel):
+    version: str
+    used_by_default: bool
+    metrics: dict[str, float]
+    dataset: DatasetStatsOut
+
+
+TransitionPlanOut.model_rebuild()
 
 
 class HealthOut(APIModel):

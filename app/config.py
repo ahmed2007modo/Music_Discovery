@@ -34,9 +34,12 @@ AUDIO_SUBDIR = "audio"
 TRANSITIONS_SUBDIR = "transitions"
 WEB_DIR = PROJECT_ROOT / "web"
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DATA_SOURCE = "synthetic"
+# Recommendation metadata remains simulated for the bundled synthetic dataset.
+# The DJ mixing engine performs real audio measurement on uploaded files.
 AUDIO_ANALYSIS = "simulated"
+DJ_AUDIO_ANALYSIS = "librosa_real_audio"
 
 # Base graph strength for the *semantic* path between two songs.
 # A direct shared entity (2 graph edges) is strongest, a collaborator bridge
@@ -133,11 +136,16 @@ class Settings:
     user_library_filename: str = USER_LIBRARY_FILENAME
     audio_subdir: str = AUDIO_SUBDIR
     transitions_subdir: str = TRANSITIONS_SUBDIR
+    analysis_subdir: str = "analysis"
+    mix_db_filename: str = "mix_engine.db"
+    min_training_examples: int = 12
     max_audio_bytes: int = 40 * 1024 * 1024
     web_dir: Path = WEB_DIR
     serve_web: bool = True
-    ffmpeg_bin: str = "ffmpeg"
-    ffprobe_bin: str = "ffprobe"
+    # Kept for Settings constructor compatibility; the DJ renderer no longer
+    # invokes FFmpeg.
+    ffmpeg_bin: str = ""
+    ffprobe_bin: str = ""
 
     # Graph
     max_graph_hops: int = 4
@@ -198,6 +206,14 @@ class Settings:
     @property
     def transitions_dir(self) -> Path:
         return self.user_data_dir / self.transitions_subdir
+
+    @property
+    def analysis_dir(self) -> Path:
+        return self.user_data_dir / self.analysis_subdir
+
+    @property
+    def mix_db_path(self) -> Path:
+        return self.user_data_dir / self.mix_db_filename
 
 
 SETTINGS = Settings()

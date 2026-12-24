@@ -2,19 +2,35 @@
 
 This module is deliberately separate from ``recommendation_engine``. It reuses
 the existing transition compatibility analysis (outro -> intro) and metadata
-metrics to decide *how* to mix two real audio files.
+metrics to decide *how* two songs should be mixed. When real audio analysis is
+available, measured outro/intro compatibility refines the plan without changing
+the recommendation graph.
 
-It does not decode audio. It produces a deterministic plan that the renderer can
-turn into an actual playable audio clip with ffmpeg.
+The planner also produces a bounded set of valid candidate plans so the ML
+decision layer can choose among real mixing strategies instead of inheriting
+rule-based outputs as ground truth.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
+from app.audio_features import CompatibilityAnalysis
 from app.metrics import clamp, feature_closeness, key_compatibility, tempo_closeness
 from app.models import Song
 from app.transition_analyzer import TransitionAnalyzer
+
+# Available mixing strategies (technique -> short description).
+TECHNIQUES: dict[str, str] = {
+    "beatmatched_crossfade": "Beat-aligned crossfade with a small tempo nudge.",
+    "smooth_crossfade": "Longer equal-power crossfade for highly compatible tracks.",
+    "bass_conscious_transition": "Equal-power crossfade with low-frequency ducking.",
+    "gradual_filter_transition": "Gradual high-pass sweep on the outgoing track.",
+    "energy_matched_transition": "Short crossfade with gain shaping for energy steps.",
+    "crossfade_eq": "Crossfade with bass-conscious EQ.",
+    "short_crossfade": "Compact crossfade for moderate compatibility.",
+    "fade_out_fade_in": "Sequential fade-out / fade-in when compatibility is low.",
+}
 
 
 @dataclass(frozen=True)
@@ -43,13 +59,26 @@ class TransitionPlan:
     warnings: list[str] = field(default_factory=list)
     compatibility_score: float = 0.0
     can_render_audio: bool = False
+    # Audio-aware / ML decision fields (defaults preserve legacy callers).
+    decision_source: str = "rule_based_fallback"
+    analysis_source: str = "synthetic_metadata"
+    audio_analysis_available: bool = False
+    model_version: str | None = None
+    predicted_quality: float | None = None
+    model_confidence: float | None = None
+    beat_alignment: float | None = None
+    harmonic_score: float | None = None
+    spectral_score: float | None = None
+    tempo_ratio: float | None = None
+    half_double_time: bool = False
+    render_notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
 class TransitionPlanner:
-    """Choose transition parameters from metadata/segment compatibility."""
+    """Choose transition parameters from metadata and optional measured audio."""
 
     def __init__(self, transition_analyzer: TransitionAnalyzer | None = None):
         self.transition_analyzer = transition_analyzer or TransitionAnalyzer()
@@ -76,7 +105,13 @@ class TransitionPlanner:
         return 1.0, False, score
 
     @staticmethod
-    def _vocal_overlap_risk(from_song: Song, to_song: Song) -> str:
+    def _vocal_overlap_risk(
+        from_song: Song,
+        to_song: Song,
+        compatibility: CompatibilityAnalysis | None = None,
+    ) -> str:
+        if compatibility is not None and compatibility.vocal_overlap_risk != "unknown":
+            return compatibility.vocal_overlap_risk
         # No real vocal-stem analysis exists; instrumentalness is the safest proxy.
         from_instr = from_song.segments.outro.instrumentalness
         to_instr = to_song.segments.intro.instrumentalness
@@ -88,7 +123,13 @@ class TransitionPlanner:
         return "low"
 
     @staticmethod
-    def _bass_clash_risk(from_song: Song, to_song: Song) -> str:
+    def _bass_clash_risk(
+        from_song: Song,
+        to_song: Song,
+        compatibility: CompatibilityAnalysis | None = None,
+    ) -> str:
+        if compatibility is not None and compatibility.bass_clash_risk:
+            return compatibility.bass_clash_risk
         # Heuristic: energetic/electronic intros+outros with close timing need bass care.
         from_e = from_song.segments.outro.energy
         to_e = to_song.segments.intro.energy
@@ -121,34 +162,54 @@ class TransitionPlanner:
         from_loudness_db: float | None = None,
         to_loudness_db: float | None = None,
         can_render_audio: bool = False,
+        compatibility: CompatibilityAnalysis | None = None,
+        technique_override: str | None = None,
+        overlap_override: float | None = None,
     ) -> TransitionPlan:
         outro = from_song.segments.outro
         intro = to_song.segments.intro
         analysis = self.transition_analyzer.score(outro, intro)
+        measured = compatibility is not None
 
         from_dur = float(from_duration_sec or from_song.duration_sec)
         to_dur = float(to_duration_sec or to_song.duration_sec)
 
         tempo_factor, beatmatch, bpm_score = self._tempo_factor(outro.bpm, intro.bpm)
+        if compatibility and compatibility.tempo_ratio is not None:
+            measured_factor = compatibility.tempo_ratio
+            if 0.94 <= measured_factor <= 1.06:
+                tempo_factor = round(measured_factor, 4)
+                beatmatch = abs(tempo_factor - 1.0) >= 0.005
+            if compatibility.bpm_score is not None:
+                bpm_score = compatibility.bpm_score
         key_score = key_compatibility(outro.key, intro.key)
         energy_score = feature_closeness(outro.energy, intro.energy, tolerance=0.35)
         loudness_delta_db = None
-        if from_loudness_db is not None and to_loudness_db is not None:
+        if compatibility and compatibility.loudness_delta_db is not None:
+            loudness_delta_db = compatibility.loudness_delta_db
+        elif from_loudness_db is not None and to_loudness_db is not None:
             loudness_delta_db = round(to_loudness_db - from_loudness_db, 2)
 
-        vocal_risk = self._vocal_overlap_risk(from_song, to_song)
-        bass_risk = self._bass_clash_risk(from_song, to_song)
+        vocal_risk = self._vocal_overlap_risk(from_song, to_song, compatibility)
+        bass_risk = self._bass_clash_risk(from_song, to_song, compatibility)
+
+        # Combine measured compatibility with metadata when both are available.
+        compat_score = analysis.score
+        if measured and compatibility is not None:
+            compat_score = round(0.35 * analysis.score + 0.65 * compatibility.score, 4)
 
         # Duration selection: better compatibility => longer, smoother overlap.
         base = 8.0
-        base += (analysis.score - 0.5) * 6.0
+        base += (compat_score - 0.5) * 6.0
         if beatmatch:
             base += 1.5
         if vocal_risk == "high":
             base -= 2.0
-        if abs(outro.energy - intro.energy) > 0.25:
+        if abs((outro.energy) - (intro.energy)) > 0.25:
             base -= 1.0
         overlap = round(clamp(base, 4.0, 14.0), 2)
+        if overlap_override is not None:
+            overlap = round(clamp(float(overlap_override), 2.0, 20.0), 2)
 
         # Keep windows inside real file durations.
         max_from_window = max(4.0, from_dur - 2.0)
@@ -156,16 +217,23 @@ class TransitionPlanner:
         from_window = round(min(max_from_window, max(overlap + 3.0, overlap * 1.5)), 2)
         to_window = round(min(max_to_window, max(overlap + 3.0, overlap * 1.5)), 2)
         overlap = round(min(overlap, from_window - 0.5, to_window - 0.5), 2)
-        overlap = max(3.0, overlap)
+        overlap = max(2.0, overlap)
 
         transition_start_sec = round(max(0.0, from_dur - from_window), 2)
 
         # Technique selection.
-        if beatmatch and analysis.score >= 0.62 and vocal_risk != "high":
+        if technique_override and technique_override in TECHNIQUES:
+            technique = technique_override
+        elif beatmatch and compat_score >= 0.62 and vocal_risk != "high":
             technique = "beatmatched_crossfade"
-        elif analysis.score >= 0.72:
+        elif vocal_risk == "high":
+            technique = "bass_conscious_transition"
+            overlap = round(min(overlap, 7.0), 2)
+        elif compat_score >= 0.72:
             technique = "smooth_crossfade"
-        elif analysis.score >= 0.50:
+        elif bass_risk == "high":
+            technique = "bass_conscious_transition"
+        elif compat_score >= 0.50:
             technique = "crossfade_eq"
         elif energy_score < 0.35 or bpm_score < 0.35:
             technique = "fade_out_fade_in"
@@ -174,30 +242,59 @@ class TransitionPlanner:
             technique = "short_crossfade"
 
         # EQ plan targets bass clash; renderer applies it as filters.
-        eq_plan = {
+        eq_plan: dict[str, float | bool] = {
             "highpass_next_hz": 35.0,
-            "lowpass_prev_hz": 18000.0,
-            "duck_prev_bass_db": -2.5 if bass_risk in {"medium", "high"} else -1.0,
-            "duck_next_bass_db": -3.5 if bass_risk == "high" else (-2.0 if bass_risk == "medium" else -1.0),
+            "lowpass_prev_hz": min(18000.0, 20000.0),
+            "duck_prev_bass_db": -3.0 if bass_risk in {"medium", "high"} else -1.0,
+            "duck_next_bass_db": (
+                -4.0 if bass_risk == "high" else (-2.5 if bass_risk == "medium" else -1.0)
+            ),
             "bass_crossover_hz": 180.0,
             "apply_eq": True,
         }
-        if technique == "fade_out_fade_in":
-            eq_plan["apply_eq"] = False
-
-        volume_automation = {
-            "from_curve": "exp_fade_out",
-            "to_curve": "exp_fade_in",
+        volume_automation: dict[str, float | str] = {
+            "from_curve": "equal_power_out",
+            "to_curve": "equal_power_in",
             "target_lufs": -14.0,
             "from_gain_db": 0.0,
             "to_gain_db": round(clamp(-(loudness_delta_db or 0.0), -6.0, 6.0), 2),
             "limiter": True,
         }
 
+        if technique == "fade_out_fade_in":
+            eq_plan["apply_eq"] = False
+            volume_automation["from_curve"] = "linear_out"
+            volume_automation["to_curve"] = "linear_in"
+        elif technique == "gradual_filter_transition":
+            # Gradual filter sweep implemented as a stronger low-pass on the
+            # outgoing track (renderer applies it across its window).
+            eq_plan["lowpass_prev_hz"] = 2200.0
+            eq_plan["duck_prev_bass_db"] = -2.0
+            overlap = round(clamp(overlap + 2.0, 4.0, 16.0), 2)
+        elif technique == "energy_matched_transition":
+            volume_automation["from_gain_db"] = round(
+                clamp((loudness_delta_db or 0.0) * 0.25, -2.0, 2.0), 2
+            )
+            overlap = round(clamp(overlap - 1.0, 3.0, 14.0), 2)
+        elif technique == "bass_conscious_transition":
+            eq_plan["duck_prev_bass_db"] = -4.0
+            eq_plan["duck_next_bass_db"] = -5.0
+        elif technique in {"equal_power_crossfade", "smooth_crossfade"}:
+            volume_automation["from_curve"] = "equal_power_out"
+            volume_automation["to_curve"] = "equal_power_in"
+
         reasons: list[str] = []
         reasons.append(
-            f"Outro/intro compatibility {analysis.score:.2f} (tempo {bpm_score:.2f}, energy {energy_score:.2f})."
+            f"Compatibility {compat_score:.2f} "
+            f"({'measured outro/intro + metadata' if measured else 'synthetic/user metadata'})."
         )
+        if measured and compatibility is not None:
+            factors = ", ".join(f"{k} {v:.2f}" for k, v in compatibility.factors.items())
+            reasons.append(f"Measured audio factors: {factors or 'none available'}.")
+            if compatibility.beat_alignment is not None:
+                reasons.append(f"Beat-grid phase alignment {compatibility.beat_alignment:.2f}.")
+            if compatibility.half_double_time:
+                reasons.append("Half/double-time relationship considered for tempo matching.")
         if key_score is None:
             reasons.append("Key data missing for one side; key was not forced.")
         else:
@@ -209,14 +306,18 @@ class TransitionPlanner:
         else:
             reasons.append("No safe tempo nudge applied; kept original tempos.")
         if loudness_delta_db is not None:
-            reasons.append(f"Measured loudness delta (next-current) {loudness_delta_db:+.2f} dB; gain automation planned.")
+            reasons.append(
+                f"Measured loudness delta (next-current) {loudness_delta_db:+.2f} dB; gain automation planned."
+            )
         else:
             reasons.append("Loudness not measured from audio; renderer will normalize levels.")
         reasons.append(
-            f"Vocal-overlap risk {vocal_risk} (instrumentalness proxy), bass-clash risk {bass_risk}."
+            f"Vocal-overlap risk {vocal_risk} "
+            f"({'spectral heuristic' if measured else 'instrumentalness proxy'}), "
+            f"bass-clash risk {bass_risk}."
         )
 
-        warnings = list(analysis.caveats)
+        warnings = list(compatibility.warnings if compatibility else analysis.caveats)
         if not can_render_audio:
             warnings.append("Playable audio render requires uploaded audio files for both songs.")
 
@@ -243,6 +344,57 @@ class TransitionPlanner:
             volume_automation=volume_automation,
             reasons=reasons,
             warnings=warnings,
-            compatibility_score=round(analysis.score, 4),
+            compatibility_score=round(compat_score, 4),
             can_render_audio=can_render_audio,
+            decision_source="rule_based_fallback",
+            analysis_source="librosa_real_audio" if measured else "synthetic_metadata",
+            audio_analysis_available=measured,
+            beat_alignment=compatibility.beat_alignment if compatibility else None,
+            harmonic_score=compatibility.harmonic_score if compatibility else None,
+            spectral_score=compatibility.spectral_score if compatibility else None,
+            tempo_ratio=compatibility.tempo_ratio if compatibility else None,
+            half_double_time=compatibility.half_double_time if compatibility else False,
         )
+
+    def candidates(
+        self,
+        from_song: Song,
+        to_song: Song,
+        compatibility: CompatibilityAnalysis | None = None,
+        **kwargs,
+    ) -> list[TransitionPlan]:
+        """Return a bounded action space of valid plans for ML selection.
+
+        These are candidate actions, not labels. The ML model selects among them
+        based on learned user feedback; rule-based outputs are never treated as
+        ground truth.
+        """
+        base = self.plan(from_song, to_song, compatibility=compatibility, **kwargs)
+        overlap = base.overlap_sec
+        specs: list[tuple[str, float]] = [
+            ("smooth_crossfade", clamp(overlap + 2.0, 4.0, 16.0)),
+            ("beatmatched_crossfade", overlap),
+            ("bass_conscious_transition", clamp(overlap, 3.0, 12.0)),
+            ("gradual_filter_transition", clamp(overlap + 1.0, 4.0, 16.0)),
+            ("energy_matched_transition", clamp(overlap - 1.0, 3.0, 12.0)),
+            ("short_crossfade", clamp(overlap - 2.0, 2.5, 10.0)),
+            ("fade_out_fade_in", clamp(overlap - 3.0, 2.5, 8.0)),
+        ]
+        plans: list[TransitionPlan] = []
+        seen: set[tuple[str, float]] = set()
+        for technique, duration in specs:
+            key = (technique, round(duration, 2))
+            if key in seen:
+                continue
+            seen.add(key)
+            plans.append(
+                self.plan(
+                    from_song,
+                    to_song,
+                    compatibility=compatibility,
+                    technique_override=technique,
+                    overlap_override=duration,
+                    **kwargs,
+                )
+            )
+        return plans
