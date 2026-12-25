@@ -9,8 +9,8 @@ def test_health(client):
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["songs"] == 24
-    assert payload["data_source"] == "synthetic"
-    assert payload["audio_analysis"] == "simulated"
+    assert payload["data_source"] == "public_domain_and_generated"
+    assert payload["audio_analysis"] == "measured_synthesized_audio"
 
 
 def test_list_and_detail_songs(client):
@@ -59,8 +59,8 @@ def test_recommendation_contract(client):
     assert payload["seed"]["song_id"] == "s003"
     assert len(payload["recommendations"]) == 3
     assert payload["meta"]["candidate_count"] > 0
-    assert payload["meta"]["data_source"] == "synthetic"
-    assert payload["meta"]["audio_analysis"] == "simulated"
+    assert payload["meta"]["data_source"] == "public_domain_and_generated"
+    assert payload["meta"]["audio_analysis"] == "measured_synthesized_audio"
     assert payload["meta"]["embeddings"] == "not_used"
 
     ranks = [item["rank"] for item in payload["recommendations"]]
@@ -82,7 +82,7 @@ def test_recommendation_contract(client):
     assert first["explanation"]["summary"]
     assert first["explanation"]["factors"]
     assert any(
-        "synthetic" in caveat.lower()
+        "synthesized" in caveat.lower()
         for caveat in first["explanation"]["caveats"]
     )
 

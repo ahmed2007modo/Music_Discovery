@@ -61,7 +61,7 @@ class TransitionPlan:
     can_render_audio: bool = False
     # Audio-aware / ML decision fields (defaults preserve legacy callers).
     decision_source: str = "rule_based_fallback"
-    analysis_source: str = "synthetic_metadata"
+    analysis_source: str = "catalog_measured_audio"
     audio_analysis_available: bool = False
     model_version: str | None = None
     predicted_quality: float | None = None
@@ -286,7 +286,7 @@ class TransitionPlanner:
         reasons: list[str] = []
         reasons.append(
             f"Compatibility {compat_score:.2f} "
-            f"({'measured outro/intro + metadata' if measured else 'synthetic/user metadata'})."
+            f"({'measured outro/intro + metadata' if measured else 'catalog/user metadata'})."
         )
         if measured and compatibility is not None:
             factors = ", ".join(f"{k} {v:.2f}" for k, v in compatibility.factors.items())
@@ -319,7 +319,7 @@ class TransitionPlanner:
 
         warnings = list(compatibility.warnings if compatibility else analysis.caveats)
         if not can_render_audio:
-            warnings.append("Playable audio render requires uploaded audio files for both songs.")
+            warnings.append("Playable audio render requires real audio files for both songs.")
 
         return TransitionPlan(
             from_song_id=from_song.song_id,
@@ -347,7 +347,7 @@ class TransitionPlanner:
             compatibility_score=round(compat_score, 4),
             can_render_audio=can_render_audio,
             decision_source="rule_based_fallback",
-            analysis_source="librosa_real_audio" if measured else "synthetic_metadata",
+            analysis_source="librosa_real_audio" if measured else "catalog_measured_audio",
             audio_analysis_available=measured,
             beat_alignment=compatibility.beat_alignment if compatibility else None,
             harmonic_score=compatibility.harmonic_score if compatibility else None,

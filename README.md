@@ -13,12 +13,16 @@ AI-assisted DJ Mixing Engine** that combines:
 - **Uploads and playlists** persisted locally in `user_data/user_library.json`; uploaded metadata joins the graph immediately. Uploaded audio is stored in `user_data/audio/` for playback and **measured on demand** by the DJ engine (without altering recommendation ranking inputs).
 - **All-in-one Windows launcher** `run.exe`, plus `frontend.py` for running the UI as a separate process.
 
-> **Important:** the bundled 24-song dataset (`data/songs.json`, `data/catalog.json`)
-> and the recommendation graph's BPM/energy/key/segment values are **synthetic / hand-authored**.
-> The DJ Mixing Engine, by contrast, performs **real audio measurement** on uploaded
-> files using Librosa/SciPy/SoundFile. Features that cannot be reliably measured are
-> reported as unavailable (`null`), never fabricated. See
-> [What is real vs simulated](#what-is-real-vs-simulated) and [LICENSE_AUDIT.md](LICENSE_AUDIT.md).
+> **Important:** the bundled 200-song catalog (`data/songs.json`, `data/catalog.json`,
+> `data/audio_recipes.json`) contains **100 original modern compositions** and
+> **100 well-known public-domain classics** (compositions published before 1930).
+> Every song has real, playable original synthesized audio generated deterministically
+> on first request into `user_data/audio/<song_id>.wav` and cached locally. Its
+> BPM, key and segment energy values in `data/songs.json` are **measured from that
+> generated waveform** using Librosa/SciPy/SoundFile; no hand-authored audio features
+> or copyrighted recordings are bundled. Features that cannot be measured reliably
+> are reported as unavailable (`null`), never fabricated. See
+> [What is real vs measured](#what-is-real-vs-measured) and [LICENSE_AUDIT.md](LICENSE_AUDIT.md).
 
 ---
 
@@ -44,7 +48,8 @@ python run.py --reload --open
 `--log-level`.
 
 The included Windows launcher `run.exe` contains the app, the web UI, the
-synthetic dataset and the AI DJ Mixing Engine, so it needs no Python install:
+200-song catalog with its audio recipes and the AI DJ Mixing Engine, so it
+needs no Python install:
 
 ```powershell
 .\run.exe --port 8000 --open
@@ -92,7 +97,7 @@ Swagger UI groups all endpoints into nine tagged sections (**System**, **Songs**
 
 The UI has five tabs: **Discover** (seed, intent, ranked results), **Library** (all songs, including uploads), **Upload**, **Playlists**, and **DJ Mix** (real audio analysis, measured compatibility, transition rendering, feedback and ML model status).
 
-Uploads and playlists are stored in `user_data/user_library.json` next to the app (or next to `run.exe`). Delete that file to reset uploaded content. The synthetic dataset in `data/` is read-only. DJ analysis caches, SQLite feedback and trained models live in `user_data/analysis/`, `user_data/mix_engine.db` and `user_data/models/`.
+Uploads and playlists are stored in `user_data/user_library.json` next to the app (or next to `run.exe`). Delete that file to reset uploaded content. The bundled dataset in `data/` is read-only. Generated catalog WAV files are cached in `user_data/audio/`; delete that folder to regenerate them. DJ analysis caches, SQLite feedback, rendered transitions and trained models live in `user_data/analysis/`, `user_data/transitions/`, `user_data/mix_engine.db` and `user_data/models/`.
 
 **Uploading real audio:** in the **Upload** tab, fill in the description (title,
 singer and genre are required) and pick a file in the **Audio file** field. The
@@ -128,11 +133,12 @@ Invoke-RestMethod `
   -Body $body | ConvertTo-Json -Depth 8
 ```
 
-The demo seed **s003 / "Neon Rainfall"** is designed to show a different-artist song outranking same-artist songs when the audio fit is better.
+The first request for any catalog song's audio (or a DJ analysis/transition involving it)
+synthesizes its 14-second WAV on demand and caches it in `user_data/audio/`.
 
 ---
 
-## What is real vs simulated
+## What is real vs measured
 
 | Component | Status |
 |---|---|
@@ -140,24 +146,25 @@ The demo seed **s003 / "Neon Rainfall"** is designed to show a different-artist 
 | Direct and indirect candidate generation | **Implemented** |
 | Shared artist / album / producer / genre / label paths | **Implemented** |
 | Collaborator bridges and extended collaborator chains | **Implemented** |
-| Tempo compatibility including half/double time | **Implemented logic, mock inputs** |
-| Camelot key compatibility | **Implemented logic, mock keys** |
-| Outro A → Intro B transition scoring | **Implemented logic, mock inputs** |
-| Middle-section musical similarity | **Implemented logic, mock inputs** |
-| Instrument Jaccard compatibility | **Implemented logic, mock tags** |
+| Tempo compatibility including half/double time | **Implemented logic, measured catalog inputs** |
+| Camelot key compatibility | **Implemented logic, measured catalog keys** |
+| Outro A → Intro B transition scoring | **Implemented logic, measured catalog segments** |
+| Middle-section musical similarity | **Implemented logic, measured catalog segments** |
+| Instrument Jaccard compatibility | **Implemented logic, arrangement-derived instrument tags** |
 | Weighted ranking, intent profiles, explanations | **Implemented** |
 | FastAPI endpoints, Pydantic validation, tests | **Implemented** |
 | Web UI (discover, library, upload, playlists) | **Implemented** |
 | Upload metadata → artist/genre/producer/collaboration edges | **Implemented** |
 | Playlist creation and song membership | **Implemented** |
 | Local upload persistence (`user_data/user_library.json`) | **Implemented** |
+| Catalog audio generation, streaming and seeking (`/audio`) | **Implemented** (deterministic original synthesis, cached WAV) |
 | Uploaded audio file storage, streaming and seeking (`/audio`) | **Implemented** |
-| Uploaded audio content | **Stored verbatim; decoded on demand by the DJ engine** |
-| Recommendation graph BPM, energy, key, segment features | **Synthetic / hand-authored (unchanged contract)** |
-| Song titles, artists, albums, genres, producers | **Synthetic / fictional** |
-| Uploaded song metadata | **User-provided** |
-| DJ engine BPM, beat grid, key, chroma, MFCC, spectral, loudness | **Measured from uploaded audio with Librosa/SciPy/SoundFile** |
-| DJ intro / middle / outro boundaries and segment descriptors | **Measured from uploaded audio (energy/novelty segmentation)** |
+| 100 original modern tracks (`s001`–`s100`) | **Original algorithmic compositions and synthesized performances** |
+| 100 public-domain classics (`s101`–`s200`) | **Pre-1930 compositions, original style-inspired synthesized arrangements (not commercial recordings or score transcriptions)** |
+| Recommendation graph BPM, energy, key, segment descriptors | **Measured from generated catalog audio** (danceability, valence, acousticness are documented heuristic mappings of measured descriptors) |
+| Uploaded song metadata | **User-provided or neutral defaults (not analyzed for ranking)** |
+| DJ engine BPM, beat grid, key, chroma, MFCC, spectral, loudness | **Measured from catalog or uploaded audio with Librosa/SciPy/SoundFile** |
+| DJ intro / middle / outro boundaries and segment descriptors | **Measured from audio (energy/novelty segmentation)** |
 | Vocal activity, band-energy and percussive estimates | **Spectral density estimates, NOT stem separation** |
 | Unreliable/missing audio features | **Reported as `null` (never fabricated)** |
 | CLAP / Essentia / Demucs / Rubber Band / FFmpeg | **Not used** (see [LICENSE_AUDIT.md](LICENSE_AUDIT.md)) |
@@ -168,16 +175,17 @@ The API reports this explicitly:
 
 ```json
 "meta": {
-  "data_source": "synthetic",
-  "audio_analysis": "simulated",
+  "data_source": "public_domain_and_generated",
+  "audio_analysis": "measured_synthesized_audio",
   "dj_audio_analysis": "librosa_real_audio",
   "embeddings": "not_used"
 }
 ```
 
-`audio_analysis: "simulated"` describes the **recommendation graph inputs**;
-transition responses additionally carry `analysis_source: "librosa_real_audio"`
-or `"synthetic_metadata"`, `audio_analysis_available`, and
+`audio_analysis: "measured_synthesized_audio"` describes the **recommendation
+graph inputs** measured from the synthesized catalog waveforms; transition
+responses additionally carry `analysis_source: "librosa_real_audio"` or
+`"catalog_measured_audio"`, `audio_analysis_available`, and
 `decision_source: "ml_model" | "rule_based_fallback"`.
 
 ---
@@ -185,8 +193,10 @@ or `"synthetic_metadata"`, `audio_analysis_available`, and
 ## Architecture
 
 ```text
-data/songs.json + data/catalog.json
-                │
+data/audio_recipes.json ──(on-demand synth)──> user_data/audio/<song_id>.wav
+                                                       │
+data/songs.json + data/catalog.json                    │
+                │                                      │
           DataLoader (validation)
                 │
         MusicCatalog (domain objects)
@@ -258,6 +268,7 @@ app/
   presenters.py              domain → API response mapping
   library.py                 mutable catalog, uploads, playlists, persistence
   main.py                    FastAPI app and endpoints
+  catalog_audio.py           deterministic original audio synthesis from recipes
   audio_features.py          real audio measurement, segmentation, compatibility
   dj_features.py             fixed numeric feature representation for ML
   dj_service.py              DJMixingService + fingerprinted analysis cache
@@ -271,18 +282,19 @@ web/
   app.js                     UI logic (fetch-based, no build step)
   swagger/                   self-hosted Swagger UI 5.36.0 assets (Apache-2.0)
 data/
-  songs.json                 24 synthetic songs with intro/middle/outro features
+  songs.json                 200 songs with measured intro/middle/outro features
   catalog.json               artists, albums, genres, producers, labels, collaborations
+  audio_recipes.json         deterministic synthesis recipe for every catalog song
 user_data/
   user_library.json          created on first upload (ignored by git)
-  audio/                     uploaded audio files, named <song_id>.<ext> (ignored by git)
+  audio/                     cached catalog WAVs + uploaded audio (<song_id>.<ext>, ignored by git)
   analysis/                  cached audio measurements by song/fingerprint
   mix_engine.db              SQLite transition + feedback dataset
   models/                    versioned joblib Scikit-learn models
   runtime.json               backend API URL published for frontend.py
 scripts/
-  generate_sample_data.py    reproducible synthetic dataset generator
-  dataset_report.py          pandas summary of the synthetic dataset
+  generate_sample_data.py    reproducible generator: synthesize, measure, write catalog
+  dataset_report.py          pandas summary of the catalog
 frontend.py                  standalone UI server + API proxy
 launcher_utils.py            port fallback, backend discovery, error pausing
 run.py                       all-in-one launcher (run.exe)
@@ -310,7 +322,7 @@ tests/
 
 ## Recommendation pipeline
 
-1. Load and validate the synthetic catalog.
+1. Load and validate the measured 200-song catalog.
 2. Build a typed NetworkX graph.
 3. Find candidate songs connected to the seed through:
    - shared album, artist, producer, genre,

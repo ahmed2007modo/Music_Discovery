@@ -280,6 +280,18 @@ class ExplanationBuilder:
                 "Synthetic audio features: these scores are simulated, "
                 "not measured audio."
             )
+        if "generated" in sources:
+            caveats.append(
+                "Original synthesized audio: BPM, key and energy are measured "
+                "from the generated waveform; danceability, valence and "
+                "acousticness are descriptor heuristics, not human labels."
+            )
+        if "public_domain" in sources:
+            caveats.append(
+                "Public-domain composition with an original synthesized "
+                "arrangement: not a commercial recording or a faithful score "
+                "transcription."
+            )
         if "user" in sources:
             caveats.append(
                 "Uploaded song: audio features are user-provided or neutral "

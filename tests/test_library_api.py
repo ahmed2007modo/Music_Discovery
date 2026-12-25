@@ -41,7 +41,7 @@ def test_api_info_lists_upload_endpoints(client):
     payload = response.json()
     assert payload["endpoints"]["upload_song"] == "POST /api/v1/songs"
     assert payload["endpoints"]["playlists"] == "/api/v1/playlists"
-    assert payload["audio_analysis"] == "simulated"
+    assert payload["audio_analysis"] == "measured_synthesized_audio"
 
 
 def test_upload_creates_song_and_graph_entities(client):
@@ -122,7 +122,7 @@ def test_upload_links_to_existing_artist_and_producer(client):
 
     caveats = payload["recommendations"][0]["explanation"]["caveats"]
     assert any("Uploaded song" in caveat for caveat in caveats)
-    assert any("synthetic" in caveat.lower() for caveat in caveats)
+    assert any("synthesized" in caveat.lower() for caveat in caveats)
 
 
 def test_uploaded_songs_recommend_each_other(client):

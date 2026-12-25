@@ -1,0 +1,2287 @@
+[
+  {
+    "song_id": "s001",
+    "title": "Afterglow Avenue",
+    "artist_id": "a01",
+    "album_id": "al01",
+    "genre_ids": [
+      "g02"
+    ],
+    "producer_ids": [
+      "p01"
+    ],
+    "label_id": "l01",
+    "duration_sec": 228,
+    "features": {
+      "bpm": 108,
+      "energy": 0.6,
+      "danceability": 0.55,
+      "valence": 0.62,
+      "acousticness": 0.25,
+      "instrumentalness": 0.02,
+      "key": {
+        "tonic": "E",
+        "mode": "minor",
+        "camelot": "9A"
+      },
+      "instruments": [
+        "acoustic guitar",
+        "synth pad",
+        "brushed drums",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 102,
+        "energy": 0.25,
+        "danceability": 0.39,
+        "valence": 0.5,
+        "acousticness": 0.37,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "E",
+          "mode": "minor",
+          "camelot": "9A"
+        },
+        "instruments": [
+          "acoustic guitar",
+          "synth pad"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 108,
+        "energy": 0.6,
+        "danceability": 0.55,
+        "valence": 0.62,
+        "acousticness": 0.25,
+        "instrumentalness": 0.02,
+        "key": {
+          "tonic": "E",
+          "mode": "minor",
+          "camelot": "9A"
+        },
+        "instruments": [
+          "acoustic guitar",
+          "synth pad",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 104,
+        "energy": 0.82,
+        "danceability": 0.65,
+        "valence": 0.7,
+        "acousticness": 0.17,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "E",
+          "mode": "minor",
+          "camelot": "9A"
+        },
+        "instruments": [
+          "acoustic guitar",
+          "synth pad",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s002",
+    "title": "Satellite Hearts",
+    "artist_id": "a01",
+    "album_id": "al02",
+    "genre_ids": [
+      "g01"
+    ],
+    "producer_ids": [
+      "p05"
+    ],
+    "label_id": "l01",
+    "duration_sec": 201,
+    "features": {
+      "bpm": 124,
+      "energy": 0.82,
+      "danceability": 0.74,
+      "valence": 0.58,
+      "acousticness": 0.05,
+      "instrumentalness": 0.03,
+      "key": {
+        "tonic": "B",
+        "mode": "minor",
+        "camelot": "10A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 128,
+        "energy": 0.84,
+        "danceability": 0.75,
+        "valence": 0.59,
+        "acousticness": 0.04,
+        "instrumentalness": 0.07,
+        "key": {
+          "tonic": "B",
+          "mode": "minor",
+          "camelot": "10A"
+        },
+        "instruments": [
+          "synth lead",
+          "drum machine",
+          "electric bass"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 124,
+        "energy": 0.82,
+        "danceability": 0.74,
+        "valence": 0.58,
+        "acousticness": 0.05,
+        "instrumentalness": 0.03,
+        "key": {
+          "tonic": "B",
+          "mode": "minor",
+          "camelot": "10A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 128,
+        "energy": 0.88,
+        "danceability": 0.77,
+        "valence": 0.6,
+        "acousticness": 0.03,
+        "instrumentalness": 0.07,
+        "key": {
+          "tonic": "B",
+          "mode": "minor",
+          "camelot": "10A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s003",
+    "title": "Neon Rainfall",
+    "artist_id": "a01",
+    "album_id": "al01",
+    "genre_ids": [
+      "g01",
+      "g02"
+    ],
+    "producer_ids": [
+      "p01"
+    ],
+    "label_id": "l01",
+    "duration_sec": 214,
+    "features": {
+      "bpm": 112,
+      "energy": 0.71,
+      "danceability": 0.66,
+      "valence": 0.48,
+      "acousticness": 0.12,
+      "instrumentalness": 0.05,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 110,
+        "energy": 0.42,
+        "danceability": 0.53,
+        "valence": 0.38,
+        "acousticness": 0.22,
+        "instrumentalness": 0.09,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 112,
+        "energy": 0.71,
+        "danceability": 0.66,
+        "valence": 0.48,
+        "acousticness": 0.12,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 113,
+        "energy": 0.78,
+        "danceability": 0.69,
+        "valence": 0.5,
+        "acousticness": 0.1,
+        "instrumentalness": 0.09,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s004",
+    "title": "Midnight Receiver",
+    "artist_id": "a02",
+    "album_id": "al03",
+    "genre_ids": [
+      "g01"
+    ],
+    "producer_ids": [
+      "p01"
+    ],
+    "label_id": "l01",
+    "duration_sec": 219,
+    "features": {
+      "bpm": 116,
+      "energy": 0.75,
+      "danceability": 0.7,
+      "valence": 0.45,
+      "acousticness": 0.08,
+      "instrumentalness": 0.04,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "male vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 116,
+        "energy": 0.74,
+        "danceability": 0.7,
+        "valence": 0.45,
+        "acousticness": 0.08,
+        "instrumentalness": 0.08,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 116,
+        "energy": 0.75,
+        "danceability": 0.7,
+        "valence": 0.45,
+        "acousticness": 0.08,
+        "instrumentalness": 0.04,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "male vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 118,
+        "energy": 0.8,
+        "danceability": 0.72,
+        "valence": 0.47,
+        "acousticness": 0.06,
+        "instrumentalness": 0.08,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "male vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s005",
+    "title": "Paper Moons",
+    "artist_id": "a13",
+    "album_id": "al13",
+    "genre_ids": [
+      "g02"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l01",
+    "duration_sec": 236,
+    "features": {
+      "bpm": 96,
+      "energy": 0.52,
+      "danceability": 0.48,
+      "valence": 0.55,
+      "acousticness": 0.38,
+      "instrumentalness": 0.12,
+      "key": {
+        "tonic": "E",
+        "mode": "minor",
+        "camelot": "9A"
+      },
+      "instruments": [
+        "synth pad",
+        "electric piano",
+        "brushed drums",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 94,
+        "energy": 0.35,
+        "danceability": 0.4,
+        "valence": 0.49,
+        "acousticness": 0.44,
+        "instrumentalness": 0.16,
+        "key": {
+          "tonic": "E",
+          "mode": "minor",
+          "camelot": "9A"
+        },
+        "instruments": [
+          "synth pad",
+          "electric piano"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 96,
+        "energy": 0.52,
+        "danceability": 0.48,
+        "valence": 0.55,
+        "acousticness": 0.38,
+        "instrumentalness": 0.12,
+        "key": {
+          "tonic": "E",
+          "mode": "minor",
+          "camelot": "9A"
+        },
+        "instruments": [
+          "synth pad",
+          "electric piano",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 98,
+        "energy": 0.57,
+        "danceability": 0.5,
+        "valence": 0.57,
+        "acousticness": 0.36,
+        "instrumentalness": 0.16,
+        "key": {
+          "tonic": "E",
+          "mode": "minor",
+          "camelot": "9A"
+        },
+        "instruments": [
+          "synth pad",
+          "electric piano",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s006",
+    "title": "Chrome Lullaby",
+    "artist_id": "a03",
+    "album_id": "al04",
+    "genre_ids": [
+      "g01",
+      "g05"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l01",
+    "duration_sec": 205,
+    "features": {
+      "bpm": 118,
+      "energy": 0.68,
+      "danceability": 0.64,
+      "valence": 0.4,
+      "acousticness": 0.15,
+      "instrumentalness": 0.35,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "arpeggiator"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 120,
+        "energy": 0.62,
+        "danceability": 0.61,
+        "valence": 0.38,
+        "acousticness": 0.17,
+        "instrumentalness": 0.39,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "arpeggiator"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 118,
+        "energy": 0.68,
+        "danceability": 0.64,
+        "valence": 0.4,
+        "acousticness": 0.15,
+        "instrumentalness": 0.35,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "arpeggiator"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 120,
+        "energy": 0.72,
+        "danceability": 0.66,
+        "valence": 0.41,
+        "acousticness": 0.14,
+        "instrumentalness": 0.39,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s007",
+    "title": "Velvet Morning",
+    "artist_id": "a04",
+    "album_id": "al05",
+    "genre_ids": [
+      "g03"
+    ],
+    "producer_ids": [
+      "p02"
+    ],
+    "label_id": "l02",
+    "duration_sec": 242,
+    "features": {
+      "bpm": 84,
+      "energy": 0.48,
+      "danceability": 0.58,
+      "valence": 0.6,
+      "acousticness": 0.3,
+      "instrumentalness": 0.03,
+      "key": {
+        "tonic": "C",
+        "mode": "minor",
+        "camelot": "5A"
+      },
+      "instruments": [
+        "electric piano",
+        "upright bass",
+        "brushed drums",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 82,
+        "energy": 0.38,
+        "danceability": 0.53,
+        "valence": 0.56,
+        "acousticness": 0.33,
+        "instrumentalness": 0.07,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "brushed drums"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 84,
+        "energy": 0.48,
+        "danceability": 0.58,
+        "valence": 0.6,
+        "acousticness": 0.3,
+        "instrumentalness": 0.03,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 86,
+        "energy": 0.54,
+        "danceability": 0.61,
+        "valence": 0.62,
+        "acousticness": 0.28,
+        "instrumentalness": 0.07,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s008",
+    "title": "Honey Static",
+    "artist_id": "a04",
+    "album_id": "al05",
+    "genre_ids": [
+      "g03",
+      "g04"
+    ],
+    "producer_ids": [
+      "p02"
+    ],
+    "label_id": "l02",
+    "duration_sec": 251,
+    "features": {
+      "bpm": 88,
+      "energy": 0.55,
+      "danceability": 0.62,
+      "valence": 0.66,
+      "acousticness": 0.25,
+      "instrumentalness": 0.02,
+      "key": {
+        "tonic": "C",
+        "mode": "minor",
+        "camelot": "5A"
+      },
+      "instruments": [
+        "electric piano",
+        "upright bass",
+        "brushed drums",
+        "female vocal",
+        "trumpet"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 86,
+        "energy": 0.47,
+        "danceability": 0.58,
+        "valence": 0.63,
+        "acousticness": 0.28,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "brushed drums"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 88,
+        "energy": 0.55,
+        "danceability": 0.62,
+        "valence": 0.66,
+        "acousticness": 0.25,
+        "instrumentalness": 0.02,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass",
+          "brushed drums",
+          "female vocal",
+          "trumpet"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 90,
+        "energy": 0.6,
+        "danceability": 0.64,
+        "valence": 0.68,
+        "acousticness": 0.23,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass",
+          "brushed drums",
+          "female vocal",
+          "trumpet"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s009",
+    "title": "Late Checkout",
+    "artist_id": "a04",
+    "album_id": "al06",
+    "genre_ids": [
+      "g03"
+    ],
+    "producer_ids": [
+      "p02"
+    ],
+    "label_id": "l02",
+    "duration_sec": 233,
+    "features": {
+      "bpm": 92,
+      "energy": 0.62,
+      "danceability": 0.66,
+      "valence": 0.58,
+      "acousticness": 0.18,
+      "instrumentalness": 0.02,
+      "key": {
+        "tonic": "G",
+        "mode": "minor",
+        "camelot": "6A"
+      },
+      "instruments": [
+        "electric piano",
+        "electric bass",
+        "drum machine",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 89,
+        "energy": 0.5,
+        "danceability": 0.61,
+        "valence": 0.54,
+        "acousticness": 0.22,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "electric piano",
+          "drum machine"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 92,
+        "energy": 0.62,
+        "danceability": 0.66,
+        "valence": 0.58,
+        "acousticness": 0.18,
+        "instrumentalness": 0.02,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "electric piano",
+          "electric bass",
+          "drum machine",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 95,
+        "energy": 0.69,
+        "danceability": 0.69,
+        "valence": 0.6,
+        "acousticness": 0.16,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "electric piano",
+          "electric bass",
+          "drum machine",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s010",
+    "title": "Smoke & Silk",
+    "artist_id": "a05",
+    "album_id": "al07",
+    "genre_ids": [
+      "g04"
+    ],
+    "producer_ids": [
+      "p05"
+    ],
+    "label_id": "l02",
+    "duration_sec": 265,
+    "features": {
+      "bpm": 76,
+      "energy": 0.42,
+      "danceability": 0.4,
+      "valence": 0.35,
+      "acousticness": 0.55,
+      "instrumentalness": 0.2,
+      "key": {
+        "tonic": "F",
+        "mode": "minor",
+        "camelot": "4A"
+      },
+      "instruments": [
+        "upright bass",
+        "brushed drums",
+        "electric piano",
+        "male vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 78,
+        "energy": 0.3,
+        "danceability": 0.35,
+        "valence": 0.31,
+        "acousticness": 0.59,
+        "instrumentalness": 0.24,
+        "key": {
+          "tonic": "F",
+          "mode": "minor",
+          "camelot": "4A"
+        },
+        "instruments": [
+          "upright bass",
+          "electric piano"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 76,
+        "energy": 0.42,
+        "danceability": 0.4,
+        "valence": 0.35,
+        "acousticness": 0.55,
+        "instrumentalness": 0.2,
+        "key": {
+          "tonic": "F",
+          "mode": "minor",
+          "camelot": "4A"
+        },
+        "instruments": [
+          "upright bass",
+          "brushed drums",
+          "electric piano",
+          "male vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 78,
+        "energy": 0.5,
+        "danceability": 0.44,
+        "valence": 0.38,
+        "acousticness": 0.52,
+        "instrumentalness": 0.24,
+        "key": {
+          "tonic": "F",
+          "mode": "minor",
+          "camelot": "4A"
+        },
+        "instruments": [
+          "upright bass",
+          "brushed drums",
+          "electric piano"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s011",
+    "title": "Blue Room Theory",
+    "artist_id": "a05",
+    "album_id": "al07",
+    "genre_ids": [
+      "g03",
+      "g04"
+    ],
+    "producer_ids": [
+      "p02"
+    ],
+    "label_id": "l02",
+    "duration_sec": 247,
+    "features": {
+      "bpm": 82,
+      "energy": 0.5,
+      "danceability": 0.52,
+      "valence": 0.44,
+      "acousticness": 0.45,
+      "instrumentalness": 0.08,
+      "key": {
+        "tonic": "C",
+        "mode": "minor",
+        "camelot": "5A"
+      },
+      "instruments": [
+        "electric piano",
+        "upright bass",
+        "brushed drums",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 84,
+        "energy": 0.38,
+        "danceability": 0.47,
+        "valence": 0.4,
+        "acousticness": 0.49,
+        "instrumentalness": 0.12,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "brushed drums"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 82,
+        "energy": 0.5,
+        "danceability": 0.52,
+        "valence": 0.44,
+        "acousticness": 0.45,
+        "instrumentalness": 0.08,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 84,
+        "energy": 0.56,
+        "danceability": 0.55,
+        "valence": 0.46,
+        "acousticness": 0.43,
+        "instrumentalness": 0.12,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s012",
+    "title": "Sunday Amplitude",
+    "artist_id": "a06",
+    "album_id": "al08",
+    "genre_ids": [
+      "g03"
+    ],
+    "producer_ids": [
+      "p05"
+    ],
+    "label_id": "l02",
+    "duration_sec": 238,
+    "features": {
+      "bpm": 90,
+      "energy": 0.58,
+      "danceability": 0.6,
+      "valence": 0.52,
+      "acousticness": 0.35,
+      "instrumentalness": 0.04,
+      "key": {
+        "tonic": "G",
+        "mode": "minor",
+        "camelot": "6A"
+      },
+      "instruments": [
+        "electric piano",
+        "electric bass",
+        "brushed drums",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 88,
+        "energy": 0.48,
+        "danceability": 0.55,
+        "valence": 0.49,
+        "acousticness": 0.38,
+        "instrumentalness": 0.08,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "electric piano",
+          "brushed drums"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 90,
+        "energy": 0.58,
+        "danceability": 0.6,
+        "valence": 0.52,
+        "acousticness": 0.35,
+        "instrumentalness": 0.04,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "electric piano",
+          "electric bass",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 92,
+        "energy": 0.63,
+        "danceability": 0.62,
+        "valence": 0.54,
+        "acousticness": 0.33,
+        "instrumentalness": 0.08,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "electric piano",
+          "electric bass",
+          "brushed drums",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s013",
+    "title": "Glass Cartography",
+    "artist_id": "a07",
+    "album_id": "al09",
+    "genre_ids": [
+      "g05"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l03",
+    "duration_sec": 221,
+    "features": {
+      "bpm": 122,
+      "energy": 0.66,
+      "danceability": 0.62,
+      "valence": 0.52,
+      "acousticness": 0.1,
+      "instrumentalness": 0.18,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "arpeggiator"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 122,
+        "energy": 0.6,
+        "danceability": 0.59,
+        "valence": 0.5,
+        "acousticness": 0.12,
+        "instrumentalness": 0.22,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "arpeggiator"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 122,
+        "energy": 0.66,
+        "danceability": 0.62,
+        "valence": 0.52,
+        "acousticness": 0.1,
+        "instrumentalness": 0.18,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "arpeggiator"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 124,
+        "energy": 0.71,
+        "danceability": 0.64,
+        "valence": 0.54,
+        "acousticness": 0.08,
+        "instrumentalness": 0.22,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s014",
+    "title": "Static Bloom",
+    "artist_id": "a07",
+    "album_id": "al09",
+    "genre_ids": [
+      "g05",
+      "g06"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l03",
+    "duration_sec": 244,
+    "features": {
+      "bpm": 110,
+      "energy": 0.59,
+      "danceability": 0.54,
+      "valence": 0.6,
+      "acousticness": 0.22,
+      "instrumentalness": 0.1,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "ambient texture"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 108,
+        "energy": 0.58,
+        "danceability": 0.54,
+        "valence": 0.6,
+        "acousticness": 0.22,
+        "instrumentalness": 0.14,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "ambient texture"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 110,
+        "energy": 0.59,
+        "danceability": 0.54,
+        "valence": 0.6,
+        "acousticness": 0.22,
+        "instrumentalness": 0.1,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "ambient texture"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 112,
+        "energy": 0.64,
+        "danceability": 0.56,
+        "valence": 0.62,
+        "acousticness": 0.2,
+        "instrumentalness": 0.14,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "ambient texture"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s015",
+    "title": "Tidal Glass",
+    "artist_id": "a08",
+    "album_id": "al10",
+    "genre_ids": [
+      "g06"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l03",
+    "duration_sec": 286,
+    "features": {
+      "bpm": 72,
+      "energy": 0.28,
+      "danceability": 0.3,
+      "valence": 0.4,
+      "acousticness": 0.65,
+      "instrumentalness": 0.85,
+      "key": {
+        "tonic": "A",
+        "mode": "minor",
+        "camelot": "8A"
+      },
+      "instruments": [
+        "ambient texture",
+        "field recording",
+        "synth pad",
+        "cello"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 72,
+        "energy": 0.23,
+        "danceability": 0.28,
+        "valence": 0.38,
+        "acousticness": 0.67,
+        "instrumentalness": 0.89,
+        "key": {
+          "tonic": "A",
+          "mode": "minor",
+          "camelot": "8A"
+        },
+        "instruments": [
+          "ambient texture",
+          "field recording"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 72,
+        "energy": 0.28,
+        "danceability": 0.3,
+        "valence": 0.4,
+        "acousticness": 0.65,
+        "instrumentalness": 0.85,
+        "key": {
+          "tonic": "A",
+          "mode": "minor",
+          "camelot": "8A"
+        },
+        "instruments": [
+          "ambient texture",
+          "field recording",
+          "synth pad",
+          "cello"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 73,
+        "energy": 0.32,
+        "danceability": 0.32,
+        "valence": 0.41,
+        "acousticness": 0.64,
+        "instrumentalness": 0.89,
+        "key": {
+          "tonic": "A",
+          "mode": "minor",
+          "camelot": "8A"
+        },
+        "instruments": [
+          "ambient texture",
+          "synth pad",
+          "cello"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s016",
+    "title": "Slow Current",
+    "artist_id": "a08",
+    "album_id": "al10",
+    "genre_ids": [
+      "g06"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l03",
+    "duration_sec": 301,
+    "features": {
+      "bpm": 68,
+      "energy": 0.24,
+      "danceability": 0.26,
+      "valence": 0.36,
+      "acousticness": 0.7,
+      "instrumentalness": 0.9,
+      "key": {
+        "tonic": "A",
+        "mode": "minor",
+        "camelot": "8A"
+      },
+      "instruments": [
+        "ambient texture",
+        "field recording",
+        "synth pad",
+        "cello"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 69,
+        "energy": 0.2,
+        "danceability": 0.24,
+        "valence": 0.35,
+        "acousticness": 0.71,
+        "instrumentalness": 0.94,
+        "key": {
+          "tonic": "A",
+          "mode": "minor",
+          "camelot": "8A"
+        },
+        "instruments": [
+          "ambient texture",
+          "field recording"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 68,
+        "energy": 0.24,
+        "danceability": 0.26,
+        "valence": 0.36,
+        "acousticness": 0.7,
+        "instrumentalness": 0.9,
+        "key": {
+          "tonic": "A",
+          "mode": "minor",
+          "camelot": "8A"
+        },
+        "instruments": [
+          "ambient texture",
+          "field recording",
+          "synth pad",
+          "cello"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 70,
+        "energy": 0.28,
+        "danceability": 0.28,
+        "valence": 0.37,
+        "acousticness": 0.69,
+        "instrumentalness": 0.94,
+        "key": {
+          "tonic": "A",
+          "mode": "minor",
+          "camelot": "8A"
+        },
+        "instruments": [
+          "ambient texture",
+          "synth pad",
+          "cello"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s017",
+    "title": "Iris Field",
+    "artist_id": "a09",
+    "album_id": "al11",
+    "genre_ids": [
+      "g05"
+    ],
+    "producer_ids": [
+      "p01"
+    ],
+    "label_id": "l03",
+    "duration_sec": 216,
+    "features": {
+      "bpm": 118,
+      "energy": 0.73,
+      "danceability": 0.68,
+      "valence": 0.5,
+      "acousticness": 0.06,
+      "instrumentalness": 0.03,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 118,
+        "energy": 0.7,
+        "danceability": 0.67,
+        "valence": 0.49,
+        "acousticness": 0.07,
+        "instrumentalness": 0.07,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 118,
+        "energy": 0.73,
+        "danceability": 0.68,
+        "valence": 0.5,
+        "acousticness": 0.06,
+        "instrumentalness": 0.03,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 120,
+        "energy": 0.76,
+        "danceability": 0.69,
+        "valence": 0.51,
+        "acousticness": 0.05,
+        "instrumentalness": 0.07,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s018",
+    "title": "Neon Orchard",
+    "artist_id": "a09",
+    "album_id": "al11",
+    "genre_ids": [
+      "g05",
+      "g02"
+    ],
+    "producer_ids": [
+      "p01"
+    ],
+    "label_id": "l03",
+    "duration_sec": 226,
+    "features": {
+      "bpm": 114,
+      "energy": 0.69,
+      "danceability": 0.62,
+      "valence": 0.56,
+      "acousticness": 0.2,
+      "instrumentalness": 0.09,
+      "key": {
+        "tonic": "F#",
+        "mode": "minor",
+        "camelot": "11A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 114,
+        "energy": 0.6,
+        "danceability": 0.58,
+        "valence": 0.53,
+        "acousticness": 0.23,
+        "instrumentalness": 0.13,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 114,
+        "energy": 0.69,
+        "danceability": 0.62,
+        "valence": 0.56,
+        "acousticness": 0.2,
+        "instrumentalness": 0.09,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 116,
+        "energy": 0.72,
+        "danceability": 0.63,
+        "valence": 0.57,
+        "acousticness": 0.19,
+        "instrumentalness": 0.13,
+        "key": {
+          "tonic": "F#",
+          "mode": "minor",
+          "camelot": "11A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s019",
+    "title": "Golden Static",
+    "artist_id": "a10",
+    "album_id": "al12",
+    "genre_ids": [
+      "g07"
+    ],
+    "producer_ids": [
+      "p04"
+    ],
+    "label_id": "l04",
+    "duration_sec": 208,
+    "features": {
+      "bpm": 106,
+      "energy": 0.78,
+      "danceability": 0.72,
+      "valence": 0.7,
+      "acousticness": 0.04,
+      "instrumentalness": 0.02,
+      "key": {
+        "tonic": "C",
+        "mode": "minor",
+        "camelot": "5A"
+      },
+      "instruments": [
+        "funk guitar",
+        "electric bass",
+        "drum machine",
+        "claps",
+        "male vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 104,
+        "energy": 0.68,
+        "danceability": 0.67,
+        "valence": 0.66,
+        "acousticness": 0.07,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 106,
+        "energy": 0.78,
+        "danceability": 0.72,
+        "valence": 0.7,
+        "acousticness": 0.04,
+        "instrumentalness": 0.02,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "male vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 108,
+        "energy": 0.84,
+        "danceability": 0.75,
+        "valence": 0.72,
+        "acousticness": 0.02,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "C",
+          "mode": "minor",
+          "camelot": "5A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "male vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s020",
+    "title": "Mirrorball Fever",
+    "artist_id": "a10",
+    "album_id": "al12",
+    "genre_ids": [
+      "g08"
+    ],
+    "producer_ids": [
+      "p04"
+    ],
+    "label_id": "l04",
+    "duration_sec": 214,
+    "features": {
+      "bpm": 120,
+      "energy": 0.86,
+      "danceability": 0.8,
+      "valence": 0.78,
+      "acousticness": 0.03,
+      "instrumentalness": 0.01,
+      "key": {
+        "tonic": "G",
+        "mode": "minor",
+        "camelot": "6A"
+      },
+      "instruments": [
+        "funk guitar",
+        "electric bass",
+        "drum machine",
+        "claps",
+        "female vocal",
+        "synth lead"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 116,
+        "energy": 0.78,
+        "danceability": 0.76,
+        "valence": 0.75,
+        "acousticness": 0.06,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 120,
+        "energy": 0.86,
+        "danceability": 0.8,
+        "valence": 0.78,
+        "acousticness": 0.03,
+        "instrumentalness": 0.01,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "female vocal",
+          "synth lead"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 122,
+        "energy": 0.91,
+        "danceability": 0.82,
+        "valence": 0.8,
+        "acousticness": 0.01,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "female vocal",
+          "synth lead"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s021",
+    "title": "Daylight Drive",
+    "artist_id": "a11",
+    "album_id": "al14",
+    "genre_ids": [
+      "g07",
+      "g08"
+    ],
+    "producer_ids": [
+      "p04"
+    ],
+    "label_id": "l04",
+    "duration_sec": 212,
+    "features": {
+      "bpm": 114,
+      "energy": 0.81,
+      "danceability": 0.76,
+      "valence": 0.72,
+      "acousticness": 0.05,
+      "instrumentalness": 0.01,
+      "key": {
+        "tonic": "G",
+        "mode": "minor",
+        "camelot": "6A"
+      },
+      "instruments": [
+        "funk guitar",
+        "electric bass",
+        "drum machine",
+        "claps",
+        "male vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 112,
+        "energy": 0.75,
+        "danceability": 0.73,
+        "valence": 0.7,
+        "acousticness": 0.07,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 114,
+        "energy": 0.81,
+        "danceability": 0.76,
+        "valence": 0.72,
+        "acousticness": 0.05,
+        "instrumentalness": 0.01,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "male vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 116,
+        "energy": 0.86,
+        "danceability": 0.78,
+        "valence": 0.74,
+        "acousticness": 0.03,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "G",
+          "mode": "minor",
+          "camelot": "6A"
+        },
+        "instruments": [
+          "funk guitar",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "male vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s022",
+    "title": "Super 8 Sunset",
+    "artist_id": "a11",
+    "album_id": "al14",
+    "genre_ids": [
+      "g08"
+    ],
+    "producer_ids": [
+      "p05"
+    ],
+    "label_id": "l04",
+    "duration_sec": 207,
+    "features": {
+      "bpm": 126,
+      "energy": 0.88,
+      "danceability": 0.82,
+      "valence": 0.8,
+      "acousticness": 0.02,
+      "instrumentalness": 0.01,
+      "key": {
+        "tonic": "D",
+        "mode": "minor",
+        "camelot": "7A"
+      },
+      "instruments": [
+        "synth lead",
+        "electric bass",
+        "drum machine",
+        "claps",
+        "female vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 122,
+        "energy": 0.8,
+        "danceability": 0.78,
+        "valence": 0.77,
+        "acousticness": 0.05,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "D",
+          "mode": "minor",
+          "camelot": "7A"
+        },
+        "instruments": [
+          "synth lead",
+          "electric bass",
+          "drum machine"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 126,
+        "energy": 0.88,
+        "danceability": 0.82,
+        "valence": 0.8,
+        "acousticness": 0.02,
+        "instrumentalness": 0.01,
+        "key": {
+          "tonic": "D",
+          "mode": "minor",
+          "camelot": "7A"
+        },
+        "instruments": [
+          "synth lead",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "female vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 128,
+        "energy": 0.93,
+        "danceability": 0.84,
+        "valence": 0.82,
+        "acousticness": 0.0,
+        "instrumentalness": 0.05,
+        "key": {
+          "tonic": "D",
+          "mode": "minor",
+          "camelot": "7A"
+        },
+        "instruments": [
+          "synth lead",
+          "electric bass",
+          "drum machine",
+          "claps",
+          "female vocal"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s023",
+    "title": "Marlowe's Theme",
+    "artist_id": "a12",
+    "album_id": "al15",
+    "genre_ids": [
+      "g07"
+    ],
+    "producer_ids": [
+      "p02"
+    ],
+    "label_id": "l04",
+    "duration_sec": 256,
+    "features": {
+      "bpm": 98,
+      "energy": 0.61,
+      "danceability": 0.64,
+      "valence": 0.55,
+      "acousticness": 0.22,
+      "instrumentalness": 0.06,
+      "key": {
+        "tonic": "F",
+        "mode": "minor",
+        "camelot": "4A"
+      },
+      "instruments": [
+        "electric piano",
+        "funk guitar",
+        "upright bass",
+        "brushed drums",
+        "male vocal"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 96,
+        "energy": 0.49,
+        "danceability": 0.59,
+        "valence": 0.51,
+        "acousticness": 0.26,
+        "instrumentalness": 0.1,
+        "key": {
+          "tonic": "F",
+          "mode": "minor",
+          "camelot": "4A"
+        },
+        "instruments": [
+          "electric piano",
+          "upright bass"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 98,
+        "energy": 0.61,
+        "danceability": 0.64,
+        "valence": 0.55,
+        "acousticness": 0.22,
+        "instrumentalness": 0.06,
+        "key": {
+          "tonic": "F",
+          "mode": "minor",
+          "camelot": "4A"
+        },
+        "instruments": [
+          "electric piano",
+          "funk guitar",
+          "upright bass",
+          "brushed drums",
+          "male vocal"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 100,
+        "energy": 0.66,
+        "danceability": 0.66,
+        "valence": 0.57,
+        "acousticness": 0.2,
+        "instrumentalness": 0.1,
+        "key": {
+          "tonic": "F",
+          "mode": "minor",
+          "camelot": "4A"
+        },
+        "instruments": [
+          "electric piano",
+          "funk guitar",
+          "upright bass"
+        ],
+        "embedding": null
+      }
+    }
+  },
+  {
+    "song_id": "s024",
+    "title": "Night Bus Home",
+    "artist_id": "a14",
+    "album_id": "al16",
+    "genre_ids": [
+      "g05",
+      "g06"
+    ],
+    "producer_ids": [
+      "p03"
+    ],
+    "label_id": "l03",
+    "duration_sec": 258,
+    "features": {
+      "bpm": 104,
+      "energy": 0.51,
+      "danceability": 0.5,
+      "valence": 0.46,
+      "acousticness": 0.34,
+      "instrumentalness": 0.22,
+      "key": {
+        "tonic": "B",
+        "mode": "minor",
+        "camelot": "10A"
+      },
+      "instruments": [
+        "synth pad",
+        "drum machine",
+        "electric bass",
+        "ambient texture"
+      ],
+      "embedding": null
+    },
+    "segments": {
+      "intro": {
+        "bpm": 102,
+        "energy": 0.41,
+        "danceability": 0.46,
+        "valence": 0.43,
+        "acousticness": 0.38,
+        "instrumentalness": 0.26,
+        "key": {
+          "tonic": "B",
+          "mode": "minor",
+          "camelot": "10A"
+        },
+        "instruments": [
+          "synth pad",
+          "ambient texture"
+        ],
+        "embedding": null
+      },
+      "middle": {
+        "bpm": 104,
+        "energy": 0.51,
+        "danceability": 0.5,
+        "valence": 0.46,
+        "acousticness": 0.34,
+        "instrumentalness": 0.22,
+        "key": {
+          "tonic": "B",
+          "mode": "minor",
+          "camelot": "10A"
+        },
+        "instruments": [
+          "synth pad",
+          "drum machine",
+          "electric bass",
+          "ambient texture"
+        ],
+        "embedding": null
+      },
+      "outro": {
+        "bpm": 106,
+        "energy": 0.56,
+        "danceability": 0.52,
+        "valence": 0.48,
+        "acousticness": 0.32,
+        "instrumentalness": 0.26,
+        "key": {
+          "tonic": "B",
+          "mode": "minor",
+          "camelot": "10A"
+        },
+        "instruments": [
+          "synth pad",
+          "electric bass",
+          "ambient texture"
+        ],
+        "embedding": null
+      }
+    }
+  }
+]

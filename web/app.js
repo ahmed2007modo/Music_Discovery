@@ -141,13 +141,17 @@
     renderSeedDetail(detail);
   }
 
+  function sourceBadge(source) {
+    if (source === "user") return '<span class="chip user">upload</span>';
+    if (source === "public_domain") return '<span class="chip synth">public domain</span>';
+    return '<span class="chip synth">original synth</span>';
+  }
+
   function renderSeedDetail(song) {
     const key = song.key
       ? `${song.key.tonic} ${song.key.mode} (${song.key.camelot})`
       : "not set";
-    const badge = song.source === "user"
-      ? '<span class="chip user">upload</span>'
-      : '<span class="chip synth">synthetic</span>';
+    const badge = sourceBadge(song.source);
 
     let segments = "";
     if (song.segments) {
@@ -326,9 +330,7 @@
     }
 
     grid.innerHTML = items.map((song) => {
-      const badge = song.source === "user"
-        ? '<span class="chip user">upload</span>'
-        : '<span class="chip synth">synthetic</span>';
+      const badge = sourceBadge(song.source);
       const key = song.key ? song.key.camelot : "—";
       const player = song.has_audio
         ? `<audio class="mini-player" controls preload="none" src="${esc(song.audio_url)}"></audio>`
@@ -484,6 +486,82 @@
     }
   });
 
+  // ------------------------------------------------------------------
+  // DJ Set bulk upload
+  // ------------------------------------------------------------------
+  $("#djset-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const files = [...($("#djset-files").files || [])];
+    const givenName = String($("#djset-filename").value || "").trim() || null;
+    const analyze = $("#djset-analyze").checked;
+    const btn = $("#djset-upload-btn");
+    const progress = $("#djset-progress");
+    const bar = $("#djset-progress .progress-bar");
+    const text = $("#djset-progress-text");
+    const result = $("#djset-result");
+
+    const toUpload = files.length > 0 ? files : [$("#djset-files").files[0]];
+    if (!toUpload[0]) {
+      toast("Pick one or more audio files (or a ZIP) first.", true);
+      return;
+    }
+
+    result.innerHTML = "";
+    progress.hidden = false;
+    btn.disabled = true;
+    btn.textContent = "Uploading…";
+
+    try {
+      const results = [];
+      let uploaded = 0;
+
+      for (let i = 0; i < toUpload.length; i++) {
+        const file = toUpload[i];
+        const name = files.length > 0 ? file.name : (givenName || file.name);
+        bar.style.width = `${Math.round(((i) / toUpload.length) * 100)}%`;
+        text.textContent = `Uploading ${esc(name)} (${i + 1}/${toUpload.length})...`;
+        const res = await uploadDjSetTrack(file, name, analyze);
+        results.push(res);
+        if (res.status === "ok") uploaded++;
+      }
+
+      bar.style.width = "100%";
+      text.textContent = `Done: ${uploaded} track(s) uploaded.`;
+
+      const ok = results.filter((r) => r.status === "ok");
+      const err = results.filter((r) => r.status === "error");
+      let html = `<h3>DJ Set upload complete — ${uploaded} of ${results.length} track(s)</h3>`;
+      if (ok.length) {
+        html += `<ul>` + ok.map((r) => {
+          const analysis = r.analysis ? ` | BPM ${fmt(r.analysis.bpm, 1)} key ${r.analysis.key_camelot}` : "";
+          return `<li><strong>${esc(r.title)}</strong> (${esc(r.song_id)})${analysis}</li>`;
+        }).join("") + `</ul>`;
+      }
+      if (err.length) {
+        html += `<p class="error">Failed: ${err.map((r) => `${esc(r.filename)}: ${esc(r.error)}`).join("; ")}</p>`;
+      }
+      result.innerHTML = html;
+      await refreshAll();
+      toast(`DJ Set: ${uploaded} track(s) uploaded.`);
+    } catch (error) {
+      toast(error.message, true);
+    } finally {
+      progress.hidden = true;
+      btn.disabled = false;
+      btn.textContent = "Upload DJ Set";
+    }
+  });
+
+  async function uploadDjSetTrack(file, name, analyze) {
+    const query = new URLSearchParams({ filename: name });
+    if (analyze) query.set("analyze", "true");
+    return api(`/dj-set/upload?${query}`, {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+  }
+
   function renderUploadResult(song) {
     const key = song.key ? song.key.camelot : "no key";
     const player = song.audio_url
@@ -633,8 +711,8 @@
       return '<span class="chip synth">partial audio analysis</span>';
     }
     return song && song.has_audio
-      ? '<span class="chip synth">audio uploaded, not yet analyzed</span>'
-      : '<span class="chip synth">synthetic / user metadata only</span>';
+      ? '<span class="chip synth">audio available, not yet analyzed</span>'
+      : '<span class="chip synth">catalog / user metadata only</span>';
   }
 
   function analysisCard(labelText, analysis, song) {
@@ -642,7 +720,7 @@
       return `<div class="dj-analysis-side">
         <strong>${esc(labelText)}</strong>
         ${analysisBadge(null, song)}
-        <p class="hint">No real audio features available; recommendation metadata is synthetic/user-provided.</p>
+        <p class="hint">No real audio measurement cached yet; click Analyze Audio to measure this song.</p>
       </div>`;
     }
     const warnings = (analysis.warnings || []).map((w) => `<p class="caveat">${esc(w)}</p>`).join("");
@@ -855,7 +933,7 @@
       : '<span class="chip synth">rule-based fallback</span>';
     const analysisChip = plan.audio_analysis_available
       ? '<span class="chip user">measured outro/intro audio</span>'
-      : '<span class="chip synth">synthetic / user metadata</span>';
+      : '<span class="chip synth">catalog / user metadata</span>';
     out.innerHTML = `
       <div class="transition-meta">
         <div class="chips">

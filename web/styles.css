@@ -413,3 +413,7 @@ details.why .summary-text { margin: 0.5rem 0; font-size: 0.88rem; color: #c9d2e6
 @media (max-width: 720px) {
   .dj-analysis-grid { grid-template-columns: 1fr; }
 }
+
+/* DJ Set upload progress */
+.progress { margin: 0.75rem 0 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: #161a2b; height: 10px; overflow: hidden; }
+.progress-bar { background: var(--accent); height: 100%; width: 0%; transition: width 0.2s; }

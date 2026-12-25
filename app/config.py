@@ -34,11 +34,11 @@ AUDIO_SUBDIR = "audio"
 TRANSITIONS_SUBDIR = "transitions"
 WEB_DIR = PROJECT_ROOT / "web"
 
-VERSION = "0.2.0"
-DATA_SOURCE = "synthetic"
-# Recommendation metadata remains simulated for the bundled synthetic dataset.
-# The DJ mixing engine performs real audio measurement on uploaded files.
-AUDIO_ANALYSIS = "simulated"
+VERSION = "0.3.0"
+DATA_SOURCE = "public_domain_and_generated"
+# All 200 bundled songs have deterministic original synthesized WAV audio
+# generated on demand and measured with Librosa/SciPy/SoundFile.
+AUDIO_ANALYSIS = "measured_synthesized_audio"
 DJ_AUDIO_ANALYSIS = "librosa_real_audio"
 
 # Base graph strength for the *semantic* path between two songs.
@@ -132,6 +132,7 @@ class Settings:
     data_dir: Path = DATA_DIR
     songs_filename: str = "songs.json"
     catalog_filename: str = "catalog.json"
+    recipes_filename: str = "audio_recipes.json"
     user_data_dir: Path = USER_DATA_DIR
     user_library_filename: str = USER_LIBRARY_FILENAME
     audio_subdir: str = AUDIO_SUBDIR
@@ -194,6 +195,10 @@ class Settings:
     @property
     def catalog_path(self) -> Path:
         return self.data_dir / self.catalog_filename
+
+    @property
+    def recipes_path(self) -> Path:
+        return self.data_dir / self.recipes_filename
 
     @property
     def user_library_path(self) -> Path:

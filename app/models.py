@@ -132,7 +132,8 @@ class Song(StrictModel):
     duration_sec: int = Field(gt=0)
     features: SongFeatures
     segments: Segments
-    source: Literal["synthetic", "user"] = "synthetic"
+    source: Literal["generated", "public_domain", "synthetic", "user"] = "generated"
+    license: str | None = None
 
     @field_validator("genre_ids", "producer_ids")
     @classmethod

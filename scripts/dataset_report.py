@@ -1,7 +1,7 @@
-"""Print a pandas summary of the synthetic catalog.
+"""Print a pandas summary of the measured 200-song catalog.
 
-Useful for inspecting the sample data without starting the API. This is a
-development utility; it does not perform audio analysis.
+Useful for inspecting the catalog without starting the API. This is a
+development utility; it reports values measured from the synthesized audio.
 
 Run from the project root:
     python scripts/dataset_report.py
@@ -44,7 +44,7 @@ def main() -> None:
         )
 
     frame = pd.DataFrame(rows).sort_values("song_id")
-    print(f"{len(frame)} synthetic songs across {frame['artist'].nunique()} artists")
+    print(f"{len(frame)} catalog songs across {frame['artist'].nunique()} artists")
     print()
     print(frame.to_string(index=False))
     print()

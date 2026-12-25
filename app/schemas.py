@@ -281,7 +281,7 @@ class TransitionPlanOut(APIModel):
     transition_id: str | None = None
     # AI DJ engine fields
     decision_source: str = "rule_based_fallback"
-    analysis_source: str = "synthetic_metadata"
+    analysis_source: str = "catalog_measured_audio"
     audio_analysis_available: bool = False
     model_version: str | None = None
     predicted_quality: float | None = None

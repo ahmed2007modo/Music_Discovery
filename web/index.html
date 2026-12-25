@@ -20,10 +20,11 @@
       <button class="tab active" data-tab="discover">Discover</button>
       <button class="tab" data-tab="library">Library</button>
       <button class="tab" data-tab="upload">Upload</button>
+      <button class="tab" data-tab="djset">DJ Set</button>
       <button class="tab" data-tab="playlists">Playlists</button>
     </nav>
     <div class="header-links">
-      <span class="data-badge" title="Recommendation graph uses synthetic/hand-authored features; the DJ panel measures uploaded audio">synthetic catalog</span>
+      <span class="data-badge" title="200 songs with real original synthesized audio: 100 modern originals + 100 public-domain classics. BPM, key and energy are measured from the generated waveforms.">200 songs with audio</span>
       <a class="docs-link" href="/docs" target="_blank" rel="noopener" title="Interactive Swagger UI with all API endpoints">API Docs ↗</a>
     </div>
   </header>
@@ -100,7 +101,7 @@
             </label>
           </div>
           <button id="recommend-btn" class="primary" type="button">Get recommendations</button>
-          <p class="hint">Recommendation scores use synthetic or user-provided features, not audio analysis. The AI DJ Transition panel below measures uploaded audio.</p>
+          <p class="hint">Catalog BPM, key and energy are measured from original synthesized audio (100 modern originals + 100 public-domain classics). Uploaded songs use user-provided metadata. The AI DJ panel below measures the actual waveforms.</p>
         </div>
 
         <div class="card" id="seed-card">
@@ -116,7 +117,7 @@
         <div class="transition-head">
           <div>
             <h2>AI DJ Transition</h2>
-            <p class="hint">Real audio analysis (Librosa/SoundFile/SciPy) measures BPM, beat grid, key, energy, spectral and vocal-activity estimates on uploaded files. Recommendation scores remain synthetic/user metadata. Mixing decisions use a feedback-trained model with an explicit rule-based fallback.</p>
+            <p class="hint">Real audio analysis (Librosa/SoundFile/SciPy) measures BPM, beat grid, key, energy, spectral and vocal-activity estimates on every song's cached WAV audio. Mixing decisions use a feedback-trained model with an explicit rule-based fallback.</p>
           </div>
           <span class="chip synth" id="dj-source-badge">analysis pending</span>
         </div>
@@ -130,14 +131,14 @@
             <select id="transition-to"></select>
           </label>
         </div>
-        <div id="dj-analysis" class="dj-analysis muted">Select two uploaded songs to inspect their measured audio features.</div>
+        <div id="dj-analysis" class="dj-analysis muted">Select two songs to inspect their measured audio features.</div>
         <div class="transition-actions">
           <button id="transition-btn" class="primary" type="button">Generate transition audio</button>
           <button id="dj-train-btn" class="ghost" type="button">Train ML model</button>
           <span id="transition-status" class="hint"></span>
         </div>
         <div id="dj-model-status" class="hint"></div>
-        <div id="transition-result" class="transition-result muted">Pick two songs with uploaded audio to render a transition.</div>
+        <div id="transition-result" class="transition-result muted">Pick two songs to render a transition.</div>
       </div>
     </section>
 
@@ -186,8 +187,9 @@
           </label>
           <p class="hint">
             The file is stored locally in <code>user_data/audio</code> and played back by your
-            browser. Recommendation ranking uses the description and numbers you type here;
-            the <strong>DJ Mix</strong> tab measures the uploaded audio on demand with Librosa.
+            browser, replacing that song's generated catalog audio. Recommendation ranking uses
+            the description and numbers you type here; the <strong>DJ Mix</strong> tab measures
+            the audio on demand with Librosa.
           </p>
 
           <details class="optional">
@@ -264,6 +266,50 @@
       </div>
 
       <div id="playlist-list" class="playlist-list"></div>
+    </section>
+
+    <!-- DJ Set -->
+    <section id="tab-djset" class="panel">
+      <div class="grid two-col">
+        <form id="djset-form" class="card" autocomplete="off">
+          <h2>DJ Set Upload</h2>
+          <p class="hint">Upload many audio files at once, a ZIP archive, or one long recorded mix. Each track becomes a playable song you can analyze and mix in the DJ Mix tab.</p>
+
+          <label class="field">
+            <span>Audio files <em>(mp3, wav, flac, ogg, … or one .zip)</em></span>
+            <input id="djset-files" type="file" multiple
+                   accept="audio/*,.zip,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm" />
+          </label>
+          <label class="field">
+            <span>Filename <em>(for a single file or ZIP)</em></span>
+            <input id="djset-filename" type="text" placeholder="set.zip" />
+            <p class="hint">When several files are selected they are uploaded one at a time using each file's own name.</p>
+          </label>
+          <label class="field">
+            <input type="checkbox" id="djset-analyze" />
+            <span>Analyze tracks after upload (BPM, key, energy)</span>
+          </label>
+          <p class="hint">Files are streamed to <code>user_data/audio/</code> and never leave your machine. Large mixes stream to disk instead of being held in memory.</p>
+
+          <button id="djset-upload-btn" class="primary" type="button">Upload DJ Set</button>
+          <div id="djset-progress" class="progress" hidden>
+            <div class="progress-bar"></div>
+            <span id="djset-progress-text">Uploading…</span>
+          </div>
+          <div id="djset-result"></div>
+        </form>
+
+        <div class="card">
+          <h2>How it works</h2>
+          <ul class="why-list">
+            <li><strong>Many files at once:</strong> pick several audio files; each is uploaded and turned into a catalog song.</li>
+            <li><strong>ZIP archive:</strong> upload a single <code>.zip</code>; every audio file inside becomes a track.</li>
+            <li><strong>Long mix:</strong> a single recorded mix uploads as one track and can be sliced into transitions in DJ Mix.</li>
+            <li><strong>Analysis:</strong> optionally measure BPM, key and energy on each track so they appear in DJ Mix.</li>
+          </ul>
+          <div id="djset-examples"></div>
+        </div>
+      </div>
     </section>
   </main>
 

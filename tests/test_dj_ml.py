@@ -303,7 +303,7 @@ def test_api_compatibility_without_uploaded_audio_is_explicit(client):
     )
     assert plan.status_code == 200
     data = plan.json()
-    assert data["analysis_source"] == "synthetic_metadata"
+    assert data["analysis_source"] == "catalog_measured_audio"
     assert data["audio_analysis_available"] is False
     assert data["decision_source"] == "rule_based_fallback"
     assert data["from_analysis"] is None

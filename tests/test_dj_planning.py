@@ -45,13 +45,13 @@ def test_planner_uses_synthetic_metadata_and_labels_source(catalog):
     plan = TransitionPlanner().plan(a, b, can_render_audio=False)
 
     assert plan.technique in TECHNIQUES
-    assert plan.analysis_source == "synthetic_metadata"
+    assert plan.analysis_source == "catalog_measured_audio"
     assert plan.audio_analysis_available is False
     assert plan.decision_source == "rule_based_fallback"
     assert 2.0 <= plan.overlap_sec <= 20.0
     assert 0.94 <= plan.tempo_factor <= 1.06
     assert any("Playable audio render" in w for w in plan.warnings)
-    assert "synthetic/user metadata" in " ".join(plan.reasons)
+    assert "catalog/user metadata" in " ".join(plan.reasons)
 
 
 def test_planner_refines_with_measured_compatibility(catalog):

@@ -1,10 +1,25 @@
-"""Generate the synthetic sample dataset.
+"""Generate the 200-song measured audio catalog.
 
-This script is intentionally committed so the mock data is transparent and
-reproducible. It does NOT analyze audio. Every BPM/energy/key/instrument value
-is hand-authored fiction.
+The old 24 hand-authored, soundless synthetic songs were removed. This script
+builds 200 songs with real, deterministic original audio:
 
-Run from the project root:
+* ``s001``-``s100``: 100 original modern electronic/soul/jazz/disco/etc.
+  compositions (original titles, artists and algorithmic arrangements).
+* ``s101``-``s200``: 100 well-known public-domain compositions (pre-1930,
+  composers long deceased), represented by *original synthesized
+  arrangements* created by this project. They are not commercial recordings
+  and not faithful score transcriptions; they are style-inspired real audio.
+
+Every recipe in ``data/audio_recipes.json`` is synthesized with
+:mod:`app.catalog_audio` and then measured with :mod:`app.audio_features`
+(Librosa/SciPy/SoundFile). ``data/songs.json`` stores only measured values
+from those actual waveforms; no BPM, key or segment energy is fabricated.
+Danceability, valence and acousticness are documented heuristic mappings of
+measured descriptors (onset strength, spectral centroid, flatness), not human
+annotations.
+
+Run from the project root::
+
     python scripts/generate_sample_data.py
 """
 
@@ -12,604 +27,525 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.models import CAMELOT_TO_KEY  # noqa: E402
+from app.audio_features import SegmentAnalysis, analyze_audio_file  # noqa: E402
+from app.catalog_audio import AudioRecipe, synthesize  # noqa: E402
+from app.config import SETTINGS  # noqa: E402
+from app.metrics import clamp  # noqa: E402
+from app.models import CAMELOT_TO_KEY, MusicalKey  # noqa: E402
 
 DATA_DIR = PROJECT_ROOT / "data"
+CATALOG_SR = 22050
 
 LABELS = {
-    "l01": {"name": "Night Signal Records"},
-    "l02": {"name": "Blue Room Records"},
-    "l03": {"name": "Northlight"},
-    "l04": {"name": "Golden Mile"},
+    "l_mod_a": {"name": "Nightglass Audio"},
+    "l_mod_b": {"name": "Golden Circuit"},
+    "l_mod_c": {"name": "Stillwater Sound"},
+    "l_mod_d": {"name": "Blue Meridian"},
+    "l_mod_e": {"name": "Prism Harbor Records"},
+    "l_mod_f": {"name": "Coastline Editions"},
+    "l_pd": {"name": "Public Domain Synthesis"},
 }
 
 GENRES = {
-    "g01": {"name": "synthpop"},
-    "g02": {"name": "dream pop"},
-    "g03": {"name": "neo-soul"},
-    "g04": {"name": "jazz"},
-    "g05": {"name": "indie electronic"},
-    "g06": {"name": "ambient"},
-    "g07": {"name": "funk"},
-    "g08": {"name": "disco"},
+    "g_synthpop": {"name": "synthpop"},
+    "g_dream_pop": {"name": "dream pop"},
+    "g_indie_electronic": {"name": "indie electronic"},
+    "g_ambient": {"name": "ambient"},
+    "g_neo_soul": {"name": "neo-soul"},
+    "g_jazz": {"name": "jazz"},
+    "g_funk": {"name": "funk"},
+    "g_disco": {"name": "disco"},
+    "g_baroque": {"name": "baroque"},
+    "g_classical": {"name": "classical"},
+    "g_romantic": {"name": "romantic"},
+    "g_impressionist": {"name": "impressionist"},
+    "g_ragtime": {"name": "ragtime"},
+    "g_early_modern": {"name": "early modern"},
 }
 
 PRODUCERS = {
-    "p01": {"name": "Kai Sato"},
-    "p02": {"name": "Nia Brooks"},
-    "p03": {"name": "Emil Rao"},
-    "p04": {"name": "Lena Ortiz"},
-    "p05": {"name": "Priya Nandakumar"},
+    "p_aria": {"name": "Aria Kestrel"},
+    "p_milo": {"name": "Milo Fresco"},
+    "p_tessa": {"name": "Tessa Lind"},
+    "p_ravi": {"name": "Ravi Chandra"},
+    "p_elena": {"name": "Elena Voss"},
+    "p_juno": {"name": "Juno Park"},
+    "p_soren": {"name": "Soren Hale"},
+    "p_inez": {"name": "Inez Caldera"},
+    "p_synth": {"name": "Music Discovery Graph Synth"},
 }
 
-ARTISTS = {
-    "a01": {"name": "Mira Vale", "label_id": "l01", "collaborator_ids": ["a05", "a07"]},
-    "a02": {"name": "The Midnight Echo", "label_id": "l01", "collaborator_ids": ["a09"]},
-    "a03": {"name": "Lumen Park", "label_id": "l01", "collaborator_ids": []},
-    "a04": {"name": "Sable June", "label_id": "l02", "collaborator_ids": ["a10"]},
-    "a05": {"name": "Orion Grey", "label_id": "l02", "collaborator_ids": ["a01"]},
-    "a06": {"name": "The Velvet Hours", "label_id": "l02", "collaborator_ids": []},
-    "a07": {"name": "Kite Assembly", "label_id": "l03", "collaborator_ids": ["a01", "a12"]},
-    "a08": {"name": "Hollow Coast", "label_id": "l03", "collaborator_ids": []},
-    "a09": {"name": "Iris Bloom", "label_id": "l03", "collaborator_ids": ["a02"]},
-    "a10": {"name": "Ruby Static", "label_id": "l04", "collaborator_ids": ["a04"]},
-    "a11": {"name": "Daylight Club", "label_id": "l04", "collaborator_ids": []},
-    "a12": {"name": "Marlowe", "label_id": "l04", "collaborator_ids": ["a07"]},
-    "a13": {"name": "Nova Lake", "label_id": "l01", "collaborator_ids": ["a14"]},
-    "a14": {"name": "Pale Arcade", "label_id": "l03", "collaborator_ids": ["a13"]},
-}
-
-ALBUMS = {
-    "al01": {"title": "Glass Horizon", "artist_id": "a01", "year": 2024},
-    "al02": {"title": "Soft Static", "artist_id": "a01", "year": 2022},
-    "al03": {"title": "Signal Fade", "artist_id": "a02", "year": 2023},
-    "al04": {"title": "Park Lights", "artist_id": "a03", "year": 2024},
-    "al05": {"title": "Blue Hour", "artist_id": "a04", "year": 2021},
-    "al06": {"title": "Room Service", "artist_id": "a04", "year": 2023},
-    "al07": {"title": "Grey Areas", "artist_id": "a05", "year": 2022},
-    "al08": {"title": "Slow Signal", "artist_id": "a06", "year": 2024},
-    "al09": {"title": "Maps of Air", "artist_id": "a07", "year": 2023},
-    "al10": {"title": "Coastlines", "artist_id": "a08", "year": 2020},
-    "al11": {"title": "Bloom Sequence", "artist_id": "a09", "year": 2025},
-    "al12": {"title": "Mile Zero", "artist_id": "a10", "year": 2022},
-    "al13": {"title": "Low Orbit", "artist_id": "a13", "year": 2024},
-    "al14": {"title": "Open Late", "artist_id": "a11", "year": 2023},
-    "al15": {"title": "Title Sequence", "artist_id": "a12", "year": 2021},
-    "al16": {"title": "Transit", "artist_id": "a14", "year": 2025},
-}
-
-# Each song defines global features plus intro/outro deltas. Middle equals the
-# global feature row. The deltas are authored, not measured from audio.
-SONGS = [
-    {
-        "song_id": "s001", "title": "Afterglow Avenue", "artist_id": "a01",
-        "album_id": "al01", "genre_ids": ["g02"], "producer_ids": ["p01"],
-        "label_id": "l01", "duration_sec": 228,
-        "global": {
-            "bpm": 108, "energy": 0.60, "danceability": 0.55, "valence": 0.62,
-            "acousticness": 0.25, "instrumentalness": 0.02, "camelot": "9A",
-            "instruments": ["acoustic guitar", "synth pad", "brushed drums", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -6, "energy_delta": -0.35,
-            "instruments": ["acoustic guitar", "synth pad"],
-        },
-        "outro": {
-            "bpm_delta": -4, "energy_delta": +0.22,
-            "instruments": ["acoustic guitar", "synth pad", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s002", "title": "Satellite Hearts", "artist_id": "a01",
-        "album_id": "al02", "genre_ids": ["g01"], "producer_ids": ["p05"],
-        "label_id": "l01", "duration_sec": 201,
-        "global": {
-            "bpm": 124, "energy": 0.82, "danceability": 0.74, "valence": 0.58,
-            "acousticness": 0.05, "instrumentalness": 0.03, "camelot": "10A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": +4, "energy_delta": +0.02,
-            "instruments": ["synth lead", "drum machine", "electric bass"],
-        },
-        "outro": {
-            "bpm_delta": +4, "energy_delta": +0.06,
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s003", "title": "Neon Rainfall", "artist_id": "a01",
-        "album_id": "al01", "genre_ids": ["g01", "g02"], "producer_ids": ["p01"],
-        "label_id": "l01", "duration_sec": 214,
-        "global": {
-            "bpm": 112, "energy": 0.71, "danceability": 0.66, "valence": 0.48,
-            "acousticness": 0.12, "instrumentalness": 0.05, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.29,
-            "instruments": ["synth pad", "drum machine"],
-        },
-        "outro": {
-            "bpm_delta": +1, "energy_delta": +0.07,
-            "instruments": ["synth pad", "drum machine", "electric bass"],
-        },
-    },
-    {
-        "song_id": "s004", "title": "Midnight Receiver", "artist_id": "a02",
-        "album_id": "al03", "genre_ids": ["g01"], "producer_ids": ["p01"],
-        "label_id": "l01", "duration_sec": 219,
-        "global": {
-            "bpm": 116, "energy": 0.75, "danceability": 0.70, "valence": 0.45,
-            "acousticness": 0.08, "instrumentalness": 0.04, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "male vocal"],
-        },
-        "intro": {
-            "bpm_delta": 0, "energy_delta": -0.01,
-            "instruments": ["synth pad", "drum machine", "electric bass"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["synth pad", "drum machine", "electric bass", "male vocal"],
-        },
-    },
-    {
-        "song_id": "s005", "title": "Paper Moons", "artist_id": "a13",
-        "album_id": "al13", "genre_ids": ["g02"], "producer_ids": ["p03"],
-        "label_id": "l01", "duration_sec": 236,
-        "global": {
-            "bpm": 96, "energy": 0.52, "danceability": 0.48, "valence": 0.55,
-            "acousticness": 0.38, "instrumentalness": 0.12, "camelot": "9A",
-            "instruments": ["synth pad", "electric piano", "brushed drums", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.17,
-            "instruments": ["synth pad", "electric piano"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["synth pad", "electric piano", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s006", "title": "Chrome Lullaby", "artist_id": "a03",
-        "album_id": "al04", "genre_ids": ["g01", "g05"], "producer_ids": ["p03"],
-        "label_id": "l01", "duration_sec": 205,
-        "global": {
-            "bpm": 118, "energy": 0.68, "danceability": 0.64, "valence": 0.40,
-            "acousticness": 0.15, "instrumentalness": 0.35, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "arpeggiator"],
-        },
-        "intro": {
-            "bpm_delta": +2, "energy_delta": -0.06,
-            "instruments": ["synth pad", "drum machine", "arpeggiator"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.04,
-            "instruments": ["synth pad", "drum machine", "electric bass"],
-        },
-    },
-    {
-        "song_id": "s007", "title": "Velvet Morning", "artist_id": "a04",
-        "album_id": "al05", "genre_ids": ["g03"], "producer_ids": ["p02"],
-        "label_id": "l02", "duration_sec": 242,
-        "global": {
-            "bpm": 84, "energy": 0.48, "danceability": 0.58, "valence": 0.60,
-            "acousticness": 0.30, "instrumentalness": 0.03, "camelot": "5A",
-            "instruments": ["electric piano", "upright bass", "brushed drums", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.10,
-            "instruments": ["electric piano", "brushed drums"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.06,
-            "instruments": ["electric piano", "upright bass", "brushed drums", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s008", "title": "Honey Static", "artist_id": "a04",
-        "album_id": "al05", "genre_ids": ["g03", "g04"], "producer_ids": ["p02"],
-        "label_id": "l02", "duration_sec": 251,
-        "global": {
-            "bpm": 88, "energy": 0.55, "danceability": 0.62, "valence": 0.66,
-            "acousticness": 0.25, "instrumentalness": 0.02, "camelot": "5A",
-            "instruments": ["electric piano", "upright bass", "brushed drums", "female vocal", "trumpet"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.08,
-            "instruments": ["electric piano", "brushed drums"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["electric piano", "upright bass", "brushed drums", "female vocal", "trumpet"],
-        },
-    },
-    {
-        "song_id": "s009", "title": "Late Checkout", "artist_id": "a04",
-        "album_id": "al06", "genre_ids": ["g03"], "producer_ids": ["p02"],
-        "label_id": "l02", "duration_sec": 233,
-        "global": {
-            "bpm": 92, "energy": 0.62, "danceability": 0.66, "valence": 0.58,
-            "acousticness": 0.18, "instrumentalness": 0.02, "camelot": "6A",
-            "instruments": ["electric piano", "electric bass", "drum machine", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -3, "energy_delta": -0.12,
-            "instruments": ["electric piano", "drum machine"],
-        },
-        "outro": {
-            "bpm_delta": +3, "energy_delta": +0.07,
-            "instruments": ["electric piano", "electric bass", "drum machine", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s010", "title": "Smoke & Silk", "artist_id": "a05",
-        "album_id": "al07", "genre_ids": ["g04"], "producer_ids": ["p05"],
-        "label_id": "l02", "duration_sec": 265,
-        "global": {
-            "bpm": 76, "energy": 0.42, "danceability": 0.40, "valence": 0.35,
-            "acousticness": 0.55, "instrumentalness": 0.20, "camelot": "4A",
-            "instruments": ["upright bass", "brushed drums", "electric piano", "male vocal"],
-        },
-        "intro": {
-            "bpm_delta": +2, "energy_delta": -0.12,
-            "instruments": ["upright bass", "electric piano"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.08,
-            "instruments": ["upright bass", "brushed drums", "electric piano"],
-        },
-    },
-    {
-        "song_id": "s011", "title": "Blue Room Theory", "artist_id": "a05",
-        "album_id": "al07", "genre_ids": ["g03", "g04"], "producer_ids": ["p02"],
-        "label_id": "l02", "duration_sec": 247,
-        "global": {
-            "bpm": 82, "energy": 0.50, "danceability": 0.52, "valence": 0.44,
-            "acousticness": 0.45, "instrumentalness": 0.08, "camelot": "5A",
-            "instruments": ["electric piano", "upright bass", "brushed drums", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": +2, "energy_delta": -0.12,
-            "instruments": ["electric piano", "brushed drums"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.06,
-            "instruments": ["electric piano", "upright bass", "brushed drums", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s012", "title": "Sunday Amplitude", "artist_id": "a06",
-        "album_id": "al08", "genre_ids": ["g03"], "producer_ids": ["p05"],
-        "label_id": "l02", "duration_sec": 238,
-        "global": {
-            "bpm": 90, "energy": 0.58, "danceability": 0.60, "valence": 0.52,
-            "acousticness": 0.35, "instrumentalness": 0.04, "camelot": "6A",
-            "instruments": ["electric piano", "electric bass", "brushed drums", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.10,
-            "instruments": ["electric piano", "brushed drums"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["electric piano", "electric bass", "brushed drums", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s013", "title": "Glass Cartography", "artist_id": "a07",
-        "album_id": "al09", "genre_ids": ["g05"], "producer_ids": ["p03"],
-        "label_id": "l03", "duration_sec": 221,
-        "global": {
-            "bpm": 122, "energy": 0.66, "danceability": 0.62, "valence": 0.52,
-            "acousticness": 0.10, "instrumentalness": 0.18, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "arpeggiator"],
-        },
-        "intro": {
-            "bpm_delta": 0, "energy_delta": -0.06,
-            "instruments": ["synth pad", "drum machine", "arpeggiator"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["synth pad", "drum machine", "electric bass"],
-        },
-    },
-    {
-        "song_id": "s014", "title": "Static Bloom", "artist_id": "a07",
-        "album_id": "al09", "genre_ids": ["g05", "g06"], "producer_ids": ["p03"],
-        "label_id": "l03", "duration_sec": 244,
-        "global": {
-            "bpm": 110, "energy": 0.59, "danceability": 0.54, "valence": 0.60,
-            "acousticness": 0.22, "instrumentalness": 0.10, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "ambient texture"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.01,
-            "instruments": ["synth pad", "ambient texture"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["synth pad", "drum machine", "ambient texture"],
-        },
-    },
-    {
-        "song_id": "s015", "title": "Tidal Glass", "artist_id": "a08",
-        "album_id": "al10", "genre_ids": ["g06"], "producer_ids": ["p03"],
-        "label_id": "l03", "duration_sec": 286,
-        "global": {
-            "bpm": 72, "energy": 0.28, "danceability": 0.30, "valence": 0.40,
-            "acousticness": 0.65, "instrumentalness": 0.85, "camelot": "8A",
-            "instruments": ["ambient texture", "field recording", "synth pad", "cello"],
-        },
-        "intro": {
-            "bpm_delta": 0, "energy_delta": -0.05,
-            "instruments": ["ambient texture", "field recording"],
-        },
-        "outro": {
-            "bpm_delta": +1, "energy_delta": +0.04,
-            "instruments": ["ambient texture", "synth pad", "cello"],
-        },
-    },
-    {
-        "song_id": "s016", "title": "Slow Current", "artist_id": "a08",
-        "album_id": "al10", "genre_ids": ["g06"], "producer_ids": ["p03"],
-        "label_id": "l03", "duration_sec": 301,
-        "global": {
-            "bpm": 68, "energy": 0.24, "danceability": 0.26, "valence": 0.36,
-            "acousticness": 0.70, "instrumentalness": 0.90, "camelot": "8A",
-            "instruments": ["ambient texture", "field recording", "synth pad", "cello"],
-        },
-        "intro": {
-            "bpm_delta": +1, "energy_delta": -0.04,
-            "instruments": ["ambient texture", "field recording"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.04,
-            "instruments": ["ambient texture", "synth pad", "cello"],
-        },
-    },
-    {
-        "song_id": "s017", "title": "Iris Field", "artist_id": "a09",
-        "album_id": "al11", "genre_ids": ["g05"], "producer_ids": ["p01"],
-        "label_id": "l03", "duration_sec": 216,
-        "global": {
-            "bpm": 118, "energy": 0.73, "danceability": 0.68, "valence": 0.50,
-            "acousticness": 0.06, "instrumentalness": 0.03, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": 0, "energy_delta": -0.03,
-            "instruments": ["synth pad", "drum machine", "electric bass"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.03,
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s018", "title": "Neon Orchard", "artist_id": "a09",
-        "album_id": "al11", "genre_ids": ["g05", "g02"], "producer_ids": ["p01"],
-        "label_id": "l03", "duration_sec": 226,
-        "global": {
-            "bpm": 114, "energy": 0.69, "danceability": 0.62, "valence": 0.56,
-            "acousticness": 0.20, "instrumentalness": 0.09, "camelot": "11A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": 0, "energy_delta": -0.09,
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.03,
-            "instruments": ["synth pad", "drum machine", "electric bass", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s019", "title": "Golden Static", "artist_id": "a10",
-        "album_id": "al12", "genre_ids": ["g07"], "producer_ids": ["p04"],
-        "label_id": "l04", "duration_sec": 208,
-        "global": {
-            "bpm": 106, "energy": 0.78, "danceability": 0.72, "valence": 0.70,
-            "acousticness": 0.04, "instrumentalness": 0.02, "camelot": "5A",
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps", "male vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.10,
-            "instruments": ["funk guitar", "electric bass", "drum machine"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.06,
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps", "male vocal"],
-        },
-    },
-    {
-        "song_id": "s020", "title": "Mirrorball Fever", "artist_id": "a10",
-        "album_id": "al12", "genre_ids": ["g08"], "producer_ids": ["p04"],
-        "label_id": "l04", "duration_sec": 214,
-        "global": {
-            "bpm": 120, "energy": 0.86, "danceability": 0.80, "valence": 0.78,
-            "acousticness": 0.03, "instrumentalness": 0.01, "camelot": "6A",
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps", "female vocal", "synth lead"],
-        },
-        "intro": {
-            "bpm_delta": -4, "energy_delta": -0.08,
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps", "female vocal", "synth lead"],
-        },
-    },
-    {
-        "song_id": "s021", "title": "Daylight Drive", "artist_id": "a11",
-        "album_id": "al14", "genre_ids": ["g07", "g08"], "producer_ids": ["p04"],
-        "label_id": "l04", "duration_sec": 212,
-        "global": {
-            "bpm": 114, "energy": 0.81, "danceability": 0.76, "valence": 0.72,
-            "acousticness": 0.05, "instrumentalness": 0.01, "camelot": "6A",
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps", "male vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.06,
-            "instruments": ["funk guitar", "electric bass", "drum machine"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["funk guitar", "electric bass", "drum machine", "claps", "male vocal"],
-        },
-    },
-    {
-        "song_id": "s022", "title": "Super 8 Sunset", "artist_id": "a11",
-        "album_id": "al14", "genre_ids": ["g08"], "producer_ids": ["p05"],
-        "label_id": "l04", "duration_sec": 207,
-        "global": {
-            "bpm": 126, "energy": 0.88, "danceability": 0.82, "valence": 0.80,
-            "acousticness": 0.02, "instrumentalness": 0.01, "camelot": "7A",
-            "instruments": ["synth lead", "electric bass", "drum machine", "claps", "female vocal"],
-        },
-        "intro": {
-            "bpm_delta": -4, "energy_delta": -0.08,
-            "instruments": ["synth lead", "electric bass", "drum machine"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["synth lead", "electric bass", "drum machine", "claps", "female vocal"],
-        },
-    },
-    {
-        "song_id": "s023", "title": "Marlowe's Theme", "artist_id": "a12",
-        "album_id": "al15", "genre_ids": ["g07"], "producer_ids": ["p02"],
-        "label_id": "l04", "duration_sec": 256,
-        "global": {
-            "bpm": 98, "energy": 0.61, "danceability": 0.64, "valence": 0.55,
-            "acousticness": 0.22, "instrumentalness": 0.06, "camelot": "4A",
-            "instruments": ["electric piano", "funk guitar", "upright bass", "brushed drums", "male vocal"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.12,
-            "instruments": ["electric piano", "upright bass"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["electric piano", "funk guitar", "upright bass"],
-        },
-    },
-    {
-        "song_id": "s024", "title": "Night Bus Home", "artist_id": "a14",
-        "album_id": "al16", "genre_ids": ["g05", "g06"], "producer_ids": ["p03"],
-        "label_id": "l03", "duration_sec": 258,
-        "global": {
-            "bpm": 104, "energy": 0.51, "danceability": 0.50, "valence": 0.46,
-            "acousticness": 0.34, "instrumentalness": 0.22, "camelot": "10A",
-            "instruments": ["synth pad", "drum machine", "electric bass", "ambient texture"],
-        },
-        "intro": {
-            "bpm_delta": -2, "energy_delta": -0.10,
-            "instruments": ["synth pad", "ambient texture"],
-        },
-        "outro": {
-            "bpm_delta": +2, "energy_delta": +0.05,
-            "instruments": ["synth pad", "electric bass", "ambient texture"],
-        },
-    },
+# 25 original modern artists, 4 songs each = 100 original tracks.
+MODERN_ARTISTS = [
+    ("ar01", "Cassette Aurora", "l_mod_a", "g_dream_pop", "p_aria", ["ar10", "ar16"]),
+    ("ar02", "Vector Shore", "l_mod_a", "g_synthpop", "p_milo", ["ar16"]),
+    ("ar03", "Halcyon Wire", "l_mod_a", "g_indie_electronic", "p_tessa", []),
+    ("ar04", "Solstice Motel", "l_mod_a", "g_dream_pop", "p_aria", []),
+    ("ar05", "Saffron Circuit", "l_mod_b", "g_funk", "p_ravi", ["ar08"]),
+    ("ar06", "Velvet Telemetry", "l_mod_b", "g_disco", "p_elena", []),
+    ("ar07", "Moonlit Arcade", "l_mod_b", "g_synthpop", "p_juno", []),
+    ("ar08", "Cinder Club", "l_mod_b", "g_funk", "p_ravi", ["ar05"]),
+    ("ar09", "Hollow Meridian", "l_mod_c", "g_ambient", "p_soren", ["ar01", "ar12"]),
+    ("ar10", "Linen Coast", "l_mod_c", "g_dream_pop", "p_aria", ["ar01"]),
+    ("ar11", "Quiet Polaroid", "l_mod_c", "g_ambient", "p_soren", []),
+    ("ar12", "Glasshouse Trio", "l_mod_d", "g_jazz", "p_inez", ["ar09"]),
+    ("ar13", "Blue Porcelain", "l_mod_d", "g_neo_soul", "p_tessa", []),
+    ("ar14", "Amber Sextet", "l_mod_d", "g_jazz", "p_inez", ["ar16"]),
+    ("ar15", "Sable Lantern", "l_mod_d", "g_neo_soul", "p_tessa", []),
+    ("ar16", "Neon Kite", "l_mod_e", "g_indie_electronic", "p_juno", ["ar01", "ar14"]),
+    ("ar17", "Prism Harbor", "l_mod_e", "g_indie_electronic", "p_elena", []),
+    ("ar18", "Silver Undertow", "l_mod_e", "g_dream_pop", "p_aria", []),
+    ("ar19", "Low Orbit Club", "l_mod_e", "g_disco", "p_elena", []),
+    ("ar20", "Tidal Motel", "l_mod_f", "g_ambient", "p_soren", []),
+    ("ar21", "Copper Room", "l_mod_f", "g_neo_soul", "p_tessa", []),
+    ("ar22", "Paper Oscillator", "l_mod_f", "g_synthpop", "p_milo", []),
+    ("ar23", "Juniper Static", "l_mod_f", "g_indie_electronic", "p_tessa", []),
+    ("ar24", "Golden Ferry", "l_mod_f", "g_funk", "p_ravi", []),
+    ("ar25", "Northlight Ensemble", "l_mod_d", "g_jazz", "p_inez", []),
 ]
 
+MODERN_TITLES = [
+    "Glass Meridian", "Polaroid Static", "Velvet Circuit", "Harbor Frequencies",
+    "Cobalt Weather", "Nightshape", "Paper Satellites", "Silver Undertow",
+    "Analog Bloom", "Low Tide Radio", "Echoes in Chlorine", "Concrete Aurora",
+    "Half-Light Avenue", "Tangerine Signal", "Driftwood Logic", "Neon Cartography",
+    "Sunday Oscillation", "Amber Telemetry", "Suburban Orbit", "Frosted Monitor",
+    "Violet Baseline", "Quiet Machinery", "Midnight Overpass", "Soft Architecture",
+    "Cassette Sunrise", "Blue Hour Assembly", "Rooftop Telemetry", "Juniper Voltage",
+    "Indigo Crossing", "Crystal Interference", "Warm Desaturation", "Glacier Modem",
+    "Honeycomb Echo", "Rust & Reverb", "Parallax Dreams", "Marble Static",
+    "Velvet Antenna", "Solar Flare Cassette", "Rain on Circuit Board", "Distant Escalator",
+    "Lemon Haze Parade", "Northern Frequency", "Silk Overdrive", "Empty Ballroom",
+    "Tidal Telemetry", "Copper Sunset", "Winter Spectral", "Golden Interlude",
+    "Overhead Wires", "Moss & Magnets", "Paper Lanterns", "Slow Motion City",
+    "Electric Meridian", "Hollow Harmonics", "Satin Horizon", "Factory Rain",
+    "Pale Constellation", "Ivory Feedback", "Saffron Drift", "Bassline Nocturne",
+    "Chrome Meadow", "Lunar Taxi", "Static Carousel", "Autumn Modulation",
+    "Glasshouse Rhythm", "Silver Mirage", "Cinder & Velvet", "Loop of Small Lights",
+    "Orange Hour", "Broken Metronome", "Coastal Interference", "Mellow Voltage",
+    "Faded Stereoscope", "Midnight Aquarium", "Ribbon of Smoke", "Starlit Overpass",
+    "Rainbow in Static", "Dusk Compression", "Quiet Satellites", "Amber Veranda",
+    "Skyline Lullaby", "Neon Monsoon", "Cotton & Copper", "Vinyl Horizon",
+    "Lattice of Air", "Suspended Motion", "Blue Ceramic", "Echo Park Signal",
+    "Saffron Circuit", "Foghorn Melody", "Granite Groove", "Soft Collision",
+    "Parallel Sunsets", "Night Market Glow", "Tape Hiss Romance", "Porcelain Drift",
+    "Chrome & Clover", "Afterhours Frequency", "Soda Fountain Stars", "Low Orbit Lullaby",
+]
 
-def clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
-    return max(low, min(high, value))
+STYLE_BY_GENRE = {
+    "g_synthpop": "electronic",
+    "g_dream_pop": "dream_pop",
+    "g_indie_electronic": "electronic",
+    "g_ambient": "ambient",
+    "g_neo_soul": "neo_soul",
+    "g_jazz": "jazz",
+    "g_funk": "funk_disco",
+    "g_disco": "funk_disco",
+}
+
+ENERGY_BY_GENRE = {
+    "g_synthpop": 0.78,
+    "g_dream_pop": 0.62,
+    "g_indie_electronic": 0.72,
+    "g_ambient": 0.32,
+    "g_neo_soul": 0.52,
+    "g_jazz": 0.48,
+    "g_funk": 0.80,
+    "g_disco": 0.86,
+}
+
+BPM_BY_GENRE = {
+    "g_synthpop": (112, 126),
+    "g_dream_pop": (92, 112),
+    "g_indie_electronic": (108, 126),
+    "g_ambient": (66, 82),
+    "g_neo_soul": (82, 96),
+    "g_jazz": (84, 108),
+    "g_funk": (100, 114),
+    "g_disco": (118, 130),
+}
+
+CAMELOT_CODES = sorted(CAMELOT_TO_KEY)
+MELODIC_CAMELOT = [c for c in CAMELOT_CODES if c.endswith("A")] + [
+    c for c in CAMELOT_CODES if c.endswith("B")
+]
+
+# 100 well-known public-domain compositions (published before 1930, composers
+# deceased long enough for public-domain status in the US and EU). Our audio is
+# an original style-inspired synthesized arrangement, never a copyrighted
+# recording or a claimed faithful transcription of the score.
+PUBLIC_DOMAIN_WORKS = [
+    # Johann Sebastian Bach (1685-1750)
+    ("Air on the G String", "Johann Sebastian Bach", "g_baroque", 1720, 72, "5A", "classical"),
+    ("Brandenburg Concerto No. 3: Allegro", "Johann Sebastian Bach", "g_baroque", 1721, 118, "9B", "classical"),
+    ("Cello Suite No. 1: Prelude", "Johann Sebastian Bach", "g_baroque", 1720, 84, "6A", "classical"),
+    ("Chorale Prelude: Wachet auf", "Johann Sebastian Bach", "g_baroque", 1731, 76, "5B", "classical"),
+    ("Concerto for Two Violins: Allegro", "Johann Sebastian Bach", "g_baroque", 1731, 112, "4A", "classical"),
+    ("Fugue in G Minor ('Little')", "Johann Sebastian Bach", "g_baroque", 1708, 104, "8A", "classical"),
+    ("Goldberg Variations: Aria", "Johann Sebastian Bach", "g_baroque", 1741, 80, "1B", "classical"),
+    ("Invention No. 1 in C Major", "Johann Sebastian Bach", "g_baroque", 1723, 108, "8B", "classical"),
+    ("Jesu, Joy of Man's Desiring", "Johann Sebastian Bach", "g_baroque", 1723, 72, "3B", "classical"),
+    ("Partita No. 2: Chaconne", "Johann Sebastian Bach", "g_baroque", 1720, 92, "4A", "classical"),
+    ("Passacaglia and Fugue in C Minor", "Johann Sebastian Bach", "g_baroque", 1708, 88, "5A", "classical"),
+    ("Prelude and Fugue in C Major", "Johann Sebastian Bach", "g_baroque", 1722, 100, "8B", "classical"),
+    ("Prelude and Fugue in D Minor", "Johann Sebastian Bach", "g_baroque", 1722, 96, "7A", "classical"),
+    ("Siciliano in G Minor", "Johann Sebastian Bach", "g_baroque", 1720, 82, "6A", "classical"),
+    ("Suite No. 3 in D Major: Overture", "Johann Sebastian Bach", "g_baroque", 1730, 116, "10B", "classical"),
+    ("Toccata and Fugue in D Minor", "Johann Sebastian Bach", "g_baroque", 1704, 112, "7A", "classical"),
+    ("Violin Concerto in A Minor: Allegro", "Johann Sebastian Bach", "g_baroque", 1723, 122, "8A", "classical"),
+    # Antonio Vivaldi (1678-1741)
+    ("The Four Seasons: Spring", "Antonio Vivaldi", "g_baroque", 1725, 128, "10B", "classical"),
+    ("The Four Seasons: Summer", "Antonio Vivaldi", "g_baroque", 1725, 132, "5A", "classical"),
+    ("The Four Seasons: Autumn", "Antonio Vivaldi", "g_baroque", 1725, 114, "4A", "classical"),
+    ("The Four Seasons: Winter", "Antonio Vivaldi", "g_baroque", 1725, 126, "6A", "classical"),
+    ("Mandolin Concerto in C Major", "Antonio Vivaldi", "g_baroque", 1725, 120, "8B", "classical"),
+    ("Cello Concerto in E Minor", "Antonio Vivaldi", "g_baroque", 1725, 104, "9A", "classical"),
+    ("Gloria in D Major", "Antonio Vivaldi", "g_baroque", 1715, 116, "10B", "classical"),
+    # George Frideric Handel (1685-1759)
+    ("Water Music: Suite No. 1", "George Frideric Handel", "g_baroque", 1717, 108, "7B", "classical"),
+    ("Music for the Royal Fireworks: Overture", "George Frideric Handel", "g_baroque", 1749, 100, "8B", "classical"),
+    ("Messiah: Hallelujah Chorus", "George Frideric Handel", "g_baroque", 1742, 112, "11B", "classical"),
+    ("Concerto Grosso No. 1 in G Major", "George Frideric Handel", "g_baroque", 1739, 104, "9B", "classical"),
+    # Johann Pachelbel (1653-1706)
+    ("Canon in D Major", "Johann Pachelbel", "g_baroque", 1680, 76, "10B", "classical"),
+    # Wolfgang Amadeus Mozart (1756-1791)
+    ("Eine kleine Nachtmusik: Allegro", "Wolfgang Amadeus Mozart", "g_classical", 1787, 124, "9B", "classical"),
+    ("Symphony No. 40: Molto allegro", "Wolfgang Amadeus Mozart", "g_classical", 1788, 128, "9A", "classical"),
+    ("Symphony No. 41 'Jupiter': Allegro", "Wolfgang Amadeus Mozart", "g_classical", 1788, 126, "11B", "classical"),
+    ("Piano Concerto No. 21: Andante", "Wolfgang Amadeus Mozart", "g_classical", 1785, 72, "11B", "classical"),
+    ("Clarinet Concerto: Adagio", "Wolfgang Amadeus Mozart", "g_classical", 1791, 68, "11B", "classical"),
+    ("Requiem: Lacrimosa", "Wolfgang Amadeus Mozart", "g_classical", 1791, 74, "5A", "classical"),
+    ("The Magic Flute: Overture", "Wolfgang Amadeus Mozart", "g_classical", 1791, 118, "10B", "classical"),
+    ("The Marriage of Figaro: Overture", "Wolfgang Amadeus Mozart", "g_classical", 1786, 128, "12B", "classical"),
+    ("Don Giovanni: Overture", "Wolfgang Amadeus Mozart", "g_classical", 1787, 120, "5A", "classical"),
+    ("Piano Sonata No. 16: Allegro", "Wolfgang Amadeus Mozart", "g_classical", 1783, 116, "8B", "classical"),
+    ("Turkish March (Rondo alla Turca)", "Wolfgang Amadeus Mozart", "g_classical", 1783, 124, "8A", "classical"),
+    # Ludwig van Beethoven (1770-1827)
+    ("Symphony No. 5: Allegro con brio", "Ludwig van Beethoven", "g_classical", 1808, 124, "5A", "classical"),
+    ("Symphony No. 6 'Pastoral': Allegro", "Ludwig van Beethoven", "g_classical", 1808, 112, "9B", "classical"),
+    ("Symphony No. 7: Allegretto", "Ludwig van Beethoven", "g_classical", 1812, 104, "7A", "classical"),
+    ("Symphony No. 9: Ode to Joy Theme", "Ludwig van Beethoven", "g_classical", 1824, 108, "8B", "classical"),
+    ("Moonlight Sonata: Adagio sostenuto", "Ludwig van Beethoven", "g_classical", 1801, 66, "5A", "classical"),
+    ("Fur Elise", "Ludwig van Beethoven", "g_classical", 1810, 88, "5A", "classical"),
+    ("Violin Concerto: Allegro", "Ludwig van Beethoven", "g_classical", 1806, 116, "11B", "classical"),
+    ("Egmont Overture", "Ludwig van Beethoven", "g_classical", 1810, 110, "5A", "classical"),
+    # Franz Schubert (1797-1828)
+    ("Ave Maria", "Franz Schubert", "g_romantic", 1825, 70, "5A", "classical"),
+    ("Symphony No. 8 'Unfinished': Allegro", "Franz Schubert", "g_romantic", 1822, 106, "7A", "classical"),
+    ("Impromptu in G-flat Major", "Franz Schubert", "g_romantic", 1827, 84, "10B", "classical"),
+    ("Moment Musical No. 3 in F Minor", "Franz Schubert", "g_romantic", 1823, 98, "5A", "classical"),
+    ("March Militaire No. 1", "Franz Schubert", "g_romantic", 1818, 118, "10B", "classical"),
+    # Frederic Chopin (1810-1849)
+    ("Nocturne in E-flat Major, Op. 9 No. 2", "Frederic Chopin", "g_romantic", 1832, 72, "5B", "classical"),
+    ("Prelude in E Minor, Op. 28 No. 4", "Frederic Chopin", "g_romantic", 1839, 68, "9A", "classical"),
+    ("Waltz in D-flat Major ('Minute')", "Frederic Chopin", "g_romantic", 1847, 132, "8B", "classical"),
+    ("Waltz in A Minor, Op. 68 No. 2", "Frederic Chopin", "g_romantic", 1832, 116, "8A", "classical"),
+    ("Polonaise in A Major ('Military')", "Frederic Chopin", "g_romantic", 1842, 120, "11B", "classical"),
+    ("Etude in E Major, Op. 10 No. 3", "Frederic Chopin", "g_romantic", 1832, 78, "9B", "classical"),
+    ("Ballade No. 1 in G Minor", "Frederic Chopin", "g_romantic", 1835, 94, "6A", "classical"),
+    # Franz Liszt (1811-1886)
+    ("Liebestraume No. 3", "Franz Liszt", "g_romantic", 1850, 72, "11B", "classical"),
+    ("Hungarian Rhapsody No. 2", "Franz Liszt", "g_romantic", 1847, 118, "5A", "classical"),
+    ("Un sospiro (Etude de concert)", "Franz Liszt", "g_romantic", 1845, 84, "10B", "classical"),
+    # Johannes Brahms (1833-1897)
+    ("Symphony No. 3: Allegro con brio", "Johannes Brahms", "g_romantic", 1883, 116, "8B", "classical"),
+    ("Hungarian Dance No. 5", "Johannes Brahms", "g_romantic", 1869, 126, "5A", "classical"),
+    ("Lullaby (Wiegenlied)", "Johannes Brahms", "g_romantic", 1868, 68, "8B", "classical"),
+    ("Academic Festival Overture", "Johannes Brahms", "g_romantic", 1880, 112, "5A", "classical"),
+    ("Intermezzo in A Major, Op. 118 No. 2", "Johannes Brahms", "g_romantic", 1893, 76, "11B", "classical"),
+    # Pyotr Ilyich Tchaikovsky (1840-1893)
+    ("Swan Lake: Swan Theme", "Pyotr Ilyich Tchaikovsky", "g_romantic", 1876, 82, "6A", "classical"),
+    ("The Nutcracker: Sugar Plum Fairy", "Pyotr Ilyich Tchaikovsky", "g_romantic", 1892, 108, "6A", "classical"),
+    ("1812 Overture", "Pyotr Ilyich Tchaikovsky", "g_romantic", 1880, 120, "8B", "classical"),
+    ("Romeo and Juliet: Love Theme", "Pyotr Ilyich Tchaikovsky", "g_romantic", 1869, 74, "10B", "classical"),
+    ("Symphony No. 6 'Pathetique': Allegro", "Pyotr Ilyich Tchaikovsky", "g_romantic", 1893, 112, "7A", "classical"),
+    # Antonin Dvorak (1841-1904)
+    ("Symphony No. 9 'New World': Largo", "Antonin Dvorak", "g_romantic", 1893, 70, "10B", "classical"),
+    ("Humoresque No. 7", "Antonin Dvorak", "g_romantic", 1894, 96, "8B", "classical"),
+    ("Slavonic Dance No. 2", "Antonin Dvorak", "g_romantic", 1878, 124, "7A", "classical"),
+    # Edvard Grieg (1843-1907)
+    ("Peer Gynt: Morning Mood", "Edvard Grieg", "g_romantic", 1875, 76, "9B", "classical"),
+    ("Piano Concerto in A Minor: Allegro", "Edvard Grieg", "g_romantic", 1868, 122, "8A", "classical"),
+    ("Norwegian Dance No. 2", "Edvard Grieg", "g_romantic", 1881, 118, "9B", "classical"),
+    # Camille Saint-Saens (1835-1921)
+    ("Carnival of the Animals: Aquarium", "Camille Saint-Saens", "g_romantic", 1886, 80, "10B", "classical"),
+    ("Danse Macabre", "Camille Saint-Saens", "g_romantic", 1874, 122, "5A", "classical"),
+    ("Samson and Delilah: Bacchanale", "Camille Saint-Saens", "g_romantic", 1877, 128, "7A", "classical"),
+    # Modest Mussorgsky (1839-1881)
+    ("Pictures at an Exhibition: Promenade", "Modest Mussorgsky", "g_romantic", 1874, 92, "10B", "classical"),
+    # Nikolai Rimsky-Korsakov (1844-1908)
+    ("Scheherazade: The Sea and Sinbad", "Nikolai Rimsky-Korsakov", "g_romantic", 1888, 106, "6A", "classical"),
+    # Edward Elgar (1857-1934)
+    ("Enigma Variations: Nimrod", "Edward Elgar", "g_early_modern", 1899, 68, "8B", "classical"),
+    # Gabriel Faure (1845-1924)
+    ("Pavane, Op. 50", "Gabriel Faure", "g_impressionist", 1887, 74, "8B", "ambient"),
+    # Claude Debussy (1862-1918)
+    ("Clair de lune", "Claude Debussy", "g_impressionist", 1890, 68, "10B", "ambient"),
+    ("Prelude a l'apres-midi d'un faune", "Claude Debussy", "g_impressionist", 1894, 76, "5A", "ambient"),
+    ("Golliwogg's Cakewalk", "Claude Debussy", "g_impressionist", 1908, 116, "7A", "classical"),
+    ("Arabesque No. 1", "Claude Debussy", "g_impressionist", 1891, 88, "11B", "ambient"),
+    # Maurice Ravel (1875-1937; pre-1930 works)
+    ("Pavane pour une infante defunte", "Maurice Ravel", "g_impressionist", 1899, 70, "5B", "ambient"),
+    ("Bolero", "Maurice Ravel", "g_impressionist", 1928, 92, "8A", "classical"),
+    ("Ma Mere l'Oye: Pavane", "Maurice Ravel", "g_impressionist", 1910, 78, "10B", "classical"),
+    # Erik Satie (1866-1925)
+    ("Gymnopedie No. 1", "Erik Satie", "g_impressionist", 1888, 68, "5A", "ambient"),
+    ("Gnossienne No. 1", "Erik Satie", "g_impressionist", 1890, 72, "9A", "ambient"),
+    # Isaac Albeniz (1860-1909), Enrique Granados (1867-1916)
+    ("Asturias (Leyenda)", "Isaac Albeniz", "g_early_modern", 1892, 108, "7A", "classical"),
+    ("Spanish Dance No. 5", "Enrique Granados", "g_early_modern", 1900, 118, "5A", "classical"),
+    # Gustav Holst (1874-1934)
+    ("The Planets: Mars, the Bringer of War", "Gustav Holst", "g_early_modern", 1918, 112, "5A", "classical"),
+    # Scott Joplin (1868-1917)
+    ("Maple Leaf Rag", "Scott Joplin", "g_ragtime", 1899, 104, "8B", "ragtime"),
+    ("The Entertainer", "Scott Joplin", "g_ragtime", 1902, 98, "10B", "ragtime"),
+]
+
+CLASSICAL_ALBUMS = {
+    "g_baroque": ("Baroque Original Synthesis", 2026),
+    "g_classical": ("Classical Era Original Synthesis", 2026),
+    "g_romantic": ("Romantic Original Synthesis", 2026),
+    "g_impressionist": ("Impressionist Original Synthesis", 2026),
+    "g_ragtime": ("Ragtime Original Synthesis", 2026),
+    "g_early_modern": ("Early Modern Original Synthesis", 2026),
+}
 
 
-def build_key(camelot: str) -> dict[str, str]:
-    tonic, mode = CAMELOT_TO_KEY[camelot]
-    return {"tonic": tonic, "mode": mode, "camelot": camelot}
+def _instruments_for_style(style: str) -> list[str]:
+    return {
+        "electronic": ["synthesized kick", "synth bass", "analog pad", "plucked synth lead", "hi-hat"],
+        "dream_pop": ["warm synth pad", "bell arpeggio", "soft kick", "sub bass", "brushed hat"],
+        "neo_soul": ["electric-piano synthesis", "warm bass", "brush snare", "bell lead", "hi-hat"],
+        "jazz": ["walking bass synth", "comping piano synth", "brush snare", "plucked lead", "ride hat"],
+        "ambient": ["bowed string pad", "soft low pulse", "sparse bell melody"],
+        "funk_disco": ["four-on-the-floor kick", "slap synth bass", "chord stabs", "bright pluck lead", "hi-hat"],
+        "classical": ["piano synthesis", "bowed string pad", "soft timpani pulse", "arpeggio melody"],
+        "ragtime": ["stride bass synth", "ragtime piano synthesis", "brush snare", "hi-hat"],
+    }[style]
 
 
-def build_segment(
-    base: dict,
-    segment: dict,
+def _segment_features(
+    segment: SegmentAnalysis, instruments: list[str], fallback_bpm: float
 ) -> dict:
-    energy_delta = segment["energy_delta"]
-    bpm = round(base["bpm"] + segment.get("bpm_delta", 0), 1)
-    energy = round(clamp(base["energy"] + energy_delta), 2)
+    """Map measured descriptors onto the catalog feature schema.
+
+    Short intro/outro slices occasionally yield fewer than three local beats;
+    those use the track-level measured BPM from the same waveform.
+    """
+
+    energy = clamp(segment.rms_energy or 0.0, 0.0, 1.0)
+    beat_conf = segment.beat_confidence or 0.0
+    onset = segment.onset_strength or 0.0
+    danceability = clamp(0.55 * beat_conf + 0.45 * clamp(onset * 4.0, 0.0, 1.0), 0.0, 1.0)
+    centroid = segment.spectral_centroid_hz or 1200.0
+    from app.audio_features import estimate_key_from_chroma
+
+    camelot, _ = estimate_key_from_chroma(segment.chroma_mean)
+    key = None
+    if camelot is not None:
+        tonic, mode = CAMELOT_TO_KEY[camelot]
+        key = {"tonic": tonic, "mode": mode, "camelot": camelot}
+    valence = clamp(
+        0.20 + 0.40 * (centroid / 4000.0) + (0.18 if key and key["mode"] == "major" else 0.0),
+        0.0,
+        1.0,
+    )
+    flatness = segment.spectral_flatness or 0.20
+    acousticness = clamp(
+        0.25 + 0.45 * (1.0 - min(1.0, onset * 5.0)) + 0.25 * flatness,
+        0.0,
+        1.0,
+    )
     return {
-        "bpm": bpm,
-        "energy": energy,
-        "danceability": round(
-            clamp(base["danceability"] + energy_delta * 0.45), 2
-        ),
-        "valence": round(clamp(base["valence"] + energy_delta * 0.35), 2),
-        "acousticness": round(
-            clamp(base["acousticness"] - energy_delta * 0.35), 2
-        ),
-        "instrumentalness": round(
-            clamp(base["instrumentalness"] + 0.04),
-            2,
-        ),
-        "key": build_key(segment.get("camelot", base["camelot"])),
-        "instruments": segment.get(
-            "instruments",
-            base["instruments"],
-        ),
+        "bpm": segment.bpm if segment.bpm is not None else fallback_bpm,
+        "energy": round(energy, 4),
+        "danceability": round(danceability, 4),
+        "valence": round(valence, 4),
+        "acousticness": round(acousticness, 4),
+        "instrumentalness": 1.0,
+        "key": key,
+        "instruments": instruments,
         "embedding": None,
     }
 
 
-def build_song(definition: dict) -> dict:
-    base = definition["global"]
-    middle = {
-        "bpm": base["bpm"],
-        "energy": base["energy"],
-        "danceability": base["danceability"],
-        "valence": base["valence"],
-        "acousticness": base["acousticness"],
-        "instrumentalness": base["instrumentalness"],
-        "key": build_key(base["camelot"]),
-        "instruments": base["instruments"],
-        "embedding": None,
-    }
+def _song_features(analysis, instruments: list[str]) -> dict:
+    track_bpm = analysis.bpm or 100.0
+    segments = [
+        _segment_features(seg, instruments, track_bpm)
+        for seg in analysis.segments.values()
+    ]
+    avg = lambda key: round(sum(float(s[key] or 0.0) for s in segments) / len(segments), 4)
+    key = None
+    if analysis.key_camelot is not None:
+        tonic, mode = CAMELOT_TO_KEY[analysis.key_camelot]
+        key = {"tonic": tonic, "mode": mode, "camelot": analysis.key_camelot}
     return {
-        "song_id": definition["song_id"],
-        "title": definition["title"],
-        "artist_id": definition["artist_id"],
-        "album_id": definition["album_id"],
-        "genre_ids": definition["genre_ids"],
-        "producer_ids": definition["producer_ids"],
-        "label_id": definition["label_id"],
-        "duration_sec": definition["duration_sec"],
-        "features": middle,
-        "segments": {
-            "intro": build_segment(base, definition["intro"]),
-            "middle": middle,
-            "outro": build_segment(base, definition["outro"]),
-        },
+        "bpm": analysis.bpm,
+        "energy": avg("energy"),
+        "danceability": avg("danceability"),
+        "valence": avg("valence"),
+        "acousticness": avg("acousticness"),
+        "instrumentalness": 1.0,
+        "key": key,
+        "instruments": instruments,
+        "embedding": None,
     }
 
 
 def main() -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    catalog = {
-        "labels": LABELS,
-        "genres": GENRES,
-        "producers": PRODUCERS,
-        "artists": ARTISTS,
-        "albums": ALBUMS,
-    }
-    songs = [build_song(definition) for definition in SONGS]
+    catalog: dict = {"genres": GENRES, "producers": PRODUCERS, "labels": LABELS, "artists": {}, "albums": {}}
+    songs: list[dict] = []
+    recipes: dict[str, dict] = {}
 
-    with (DATA_DIR / "catalog.json").open("w", encoding="utf-8") as handle:
-        json.dump(catalog, handle, indent=2)
-        handle.write("\n")
-    with (DATA_DIR / "songs.json").open("w", encoding="utf-8") as handle:
-        json.dump(songs, handle, indent=2)
-        handle.write("\n")
+    # Original modern artists and albums.
+    for artist_id, name, label_id, genre_id, producer_id, collaborators in MODERN_ARTISTS:
+        catalog["artists"][artist_id] = {
+            "name": name,
+            "label_id": label_id,
+            "collaborator_ids": collaborators,
+        }
+        catalog["albums"][f"al_{artist_id}"] = {
+            "title": f"{name} — Sessions",
+            "artist_id": artist_id,
+            "year": 2025 + (int(artist_id[2:]) % 2),
+        }
+        # Symmetric collaboration links.
+        for other_id in collaborators:
+            other = catalog["artists"].get(other_id)
+            if other is not None and artist_id not in other["collaborator_ids"]:
+                other["collaborator_ids"].append(artist_id)
 
-    print(f"Wrote {len(songs)} synthetic songs to {DATA_DIR}")
+    # Public-domain composers and one original-synthesis album per composer.
+    pd_composers = sorted({work[1] for work in PUBLIC_DOMAIN_WORKS})
+    composer_ids = {name: f"cpd{index:03d}" for index, name in enumerate(pd_composers, start=1)}
+    for name, artist_id in composer_ids.items():
+        catalog["artists"][artist_id] = {
+            "name": name,
+            "label_id": "l_pd",
+            "collaborator_ids": [],
+        }
+        first_work = next(work for work in PUBLIC_DOMAIN_WORKS if work[1] == name)
+        catalog["albums"][f"al_{artist_id}"] = {
+            "title": f"{CLASSICAL_ALBUMS[first_work[2]][0]} — {name}",
+            "artist_id": artist_id,
+            "year": 2026,
+        }
+
+    # Build all 200 song specs first, then synthesize and measure them.
+    specs: list[dict] = []
+    for index in range(100):
+        artist_idx = index // 4
+        artist_id, _, label_id, genre_id, producer_id, _ = MODERN_ARTISTS[artist_idx]
+        bpm_lo, bpm_hi = BPM_BY_GENRE[genre_id]
+        bpm = round(bpm_lo + ((index * 17) % 13) / 12.0 * (bpm_hi - bpm_lo), 1)
+        camelot = CAMELOT_CODES[(index * 5 + 3) % len(CAMELOT_CODES)]
+        energy = ENERGY_BY_GENRE[genre_id]
+        specs.append(
+            {
+                "song_id": f"s{index + 1:03d}",
+                "title": MODERN_TITLES[index],
+                "artist_id": artist_id,
+                "album_id": f"al_{artist_id}",
+                "genre_ids": [genre_id],
+                "producer_ids": [producer_id],
+                "label_id": label_id,
+                "source": "generated",
+                "recipe": AudioRecipe(
+                    bpm=bpm,
+                    camelot=camelot,
+                    style=STYLE_BY_GENRE[genre_id],
+                    seed=10_000 + index * 37,
+                    energy=energy,
+                    intro_level=0.38 + (index % 5) * 0.04,
+                    outro_level=0.62 + (index % 4) * 0.08,
+                    duration_sec=14.0,
+                    title=MODERN_TITLES[index],
+                ),
+            }
+        )
+
+    for offset, (title, composer, genre_id, _year, bpm, camelot, style) in enumerate(PUBLIC_DOMAIN_WORKS):
+        index = 100 + offset
+        specs.append(
+            {
+                "song_id": f"s{index + 1:03d}",
+                "title": title,
+                "artist_id": composer_ids[composer],
+                "album_id": f"al_{composer_ids[composer]}",
+                "genre_ids": [genre_id],
+                "producer_ids": ["p_synth"],
+                "label_id": "l_pd",
+                "source": "public_domain",
+                "recipe": AudioRecipe(
+                    bpm=float(bpm),
+                    camelot=camelot,
+                    style=style,
+                    seed=30_000 + index * 41,
+                    energy=0.60 + (index % 5) * 0.05,
+                    intro_level=0.35 + (index % 4) * 0.05,
+                    outro_level=0.60 + (index % 5) * 0.07,
+                    duration_sec=14.0,
+                    title=title,
+                ),
+            }
+        )
+
+    assert len(specs) == 200, len(specs)
+    with tempfile.TemporaryDirectory(prefix="mdg_catalog_") as tmp:
+        wav_path = Path(tmp) / "track.wav"
+        for spec in specs:
+            recipe = spec["recipe"]
+            waveform = synthesize(recipe)
+            import soundfile as sf
+
+            sf.write(str(wav_path), waveform.astype("float32"), CATALOG_SR, subtype="PCM_16")
+            analysis = analyze_audio_file(wav_path, spec["song_id"])
+            instruments = _instruments_for_style(recipe.style)
+            features = _song_features(analysis, instruments)
+            segments = {
+                name: _segment_features(segment, instruments, analysis.bpm)
+                for name, segment in analysis.segments.items()
+            }
+            if features["bpm"] is None:
+                raise RuntimeError(f"Could not measure BPM for {spec['song_id']} ({spec['title']})")
+            if features["key"] is None:
+                raise RuntimeError(f"Could not measure key for {spec['song_id']} ({spec['title']})")
+            songs.append(
+                {
+                    "song_id": spec["song_id"],
+                    "title": spec["title"],
+                    "artist_id": spec["artist_id"],
+                    "album_id": spec["album_id"],
+                    "genre_ids": spec["genre_ids"],
+                    "producer_ids": spec["producer_ids"],
+                    "label_id": spec["label_id"],
+                    "duration_sec": int(round(recipe.duration_sec)),
+                    "features": features,
+                    "segments": segments,
+                    "source": spec["source"],
+                }
+            )
+            recipes[spec["song_id"]] = recipe.to_dict()
+            if len(songs) % 25 == 0:
+                print(f"measured {len(songs)}/200", flush=True)
+
+    (DATA_DIR / "catalog.json").write_text(
+        json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (DATA_DIR / "songs.json").write_text(
+        json.dumps(songs, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (DATA_DIR / "audio_recipes.json").write_text(
+        json.dumps(recipes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print("Wrote 200 measured songs, catalog entities and audio recipes.")
 
 
 if __name__ == "__main__":

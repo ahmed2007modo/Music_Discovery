@@ -111,7 +111,7 @@ def test_explanations_include_factors_and_simulation_caveat(engine):
     assert explanation.summary
     names = {factor.name for factor in explanation.factors}
     assert {"graph", "transition", "musical_similarity", "instrument"} <= names
-    assert any("synthetic" in caveat.lower() for caveat in explanation.caveats)
+    assert any("synthesized" in caveat.lower() for caveat in explanation.caveats)
     assert all(factor.detail for factor in explanation.factors)
 
 

@@ -1,19 +1,21 @@
 """Mutable runtime library: catalog + uploaded songs + playlists.
 
-The bundled synthetic dataset is read-only. Songs uploaded through the API are
-persisted to ``user_library.json`` next to the app (or next to the executable
-in a frozen build) and merged into the in-memory catalog on startup.
+The bundled 200-song catalog (100 original compositions and 100 public-domain
+classics) is read-only. Every catalog song has a deterministic original audio
+recipe in ``data/audio_recipes.json``; the WAV file is generated on first
+request into ``user_data/audio`` and cached there. Songs uploaded through the
+API are persisted to ``user_library.json`` next to the app (or next to the
+executable in a frozen build) and merged into the in-memory catalog.
 
-An uploaded song may also have one audio file stored under ``user_data/audio``.
-Recommendation scoring still uses synthetic or user-provided metadata only; the
-separate DJ mixing engine (``app/dj_service.py``) measures real audio features
-on demand from that file. Unanswered recommendation fields fall back to neutral
-defaults.
+Recommendation scoring uses catalog features measured from those synthesized
+waveforms, or user-provided/neutral metadata for uploads. The DJ mixing engine
+(``app/dj_service.py``) measures real audio on demand from every available file.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -21,6 +23,7 @@ from pathlib import Path
 
 from app.audio_analyzer import AudioAnalyzer
 from app.audio_features import AudioAnalysis, AudioAnalysisError, CompatibilityAnalysis
+from app.catalog_audio import ensure_catalog_audio, load_recipes
 from app.config import SETTINGS, Settings
 from app.data_loader import DataValidationError, load_catalog, validate_catalog
 from app.dj_ml import MixModelError
@@ -65,7 +68,7 @@ class PlaylistRecord:
 
 
 # User-created entities use a dedicated ID prefix so they can be persisted
-# without duplicating the read-only synthetic dataset.
+# without duplicating the read-only bundled catalog.
 ENTITY_PREFIXES: dict[str, str] = {
     "artists": "auser_",
     "albums": "aluser_",
@@ -135,6 +138,8 @@ class MusicLibrary:
         self.catalog: MusicCatalog = load_catalog(settings)
         self._load_user_data()
         self._audio_files: dict[str, Path] = self._scan_audio_files()
+        self._catalog_recipes = load_recipes(settings)
+        self._suppressed_catalog_audio: set[str] = set()
         self.graph = GraphEngine(self.catalog, settings)
         self.transition_analyzer = TransitionAnalyzer(settings)
         self.transition_planner = TransitionPlanner(self.transition_analyzer)
@@ -532,16 +537,30 @@ class MusicLibrary:
 
     @property
     def audio_song_ids(self) -> set[str]:
-        return set(self._audio_files)
+        return set(self._audio_files) | (
+            set(self._catalog_recipes) - self._suppressed_catalog_audio
+        )
 
     def has_audio(self, song_id: str) -> bool:
-        return song_id in self._audio_files
+        return song_id in self._audio_files or (
+            song_id in self._catalog_recipes
+            and song_id not in self._suppressed_catalog_audio
+        )
 
     def audio_file(self, song_id: str) -> Path | None:
         path = self._audio_files.get(song_id)
-        if path is None or not path.is_file():
-            return None
-        return path
+        if path is not None and path.is_file():
+            return path
+        if (
+            song_id in self._catalog_recipes
+            and song_id not in self._suppressed_catalog_audio
+        ):
+            with self._lock:
+                generated = ensure_catalog_audio(song_id, self.settings)
+                if generated is not None:
+                    self._audio_files[song_id] = generated
+                    return generated
+        return None
 
     def save_audio(self, song_id: str, filename: str, data: bytes) -> Path:
         """Store bytes for ``song_id``; replaces any previous file.
@@ -576,19 +595,65 @@ class MusicLibrary:
             temporary.write_bytes(data)
             temporary.replace(target)
             self._audio_files[song_id] = target
+            self._suppressed_catalog_audio.discard(song_id)
+            self.dj.analysis_cache.clear(song_id)
+            return target
+
+    def save_audio_streamed(
+        self, song_id: str, filename: str, source_path: Path
+    ) -> Path:
+        """Register an already-written audio file for ``song_id``.
+
+        ``source_path`` is a temporary file that has been streamed to disk chunk
+        by chunk (so large mixes never accumulate in memory). It is validated and
+        moved into place, replacing any previous file. Any cached DJ audio
+        analysis for this song is invalidated.
+        """
+
+        suffix = Path(filename or "").suffix.lower()
+        if suffix not in AUDIO_EXTENSIONS:
+            raise LibraryError(
+                f"Unsupported audio type {suffix or '(none)'!r}; "
+                f"use {AUDIO_TYPE_HINT}."
+            )
+        if not source_path.is_file() or source_path.stat().st_size == 0:
+            raise LibraryError("The uploaded audio file is empty.")
+
+        with self._lock:
+            if song_id not in self.catalog.songs:
+                raise NotFoundError(f"Unknown song {song_id!r}")
+            directory = self.settings.audio_dir
+            directory.mkdir(parents=True, exist_ok=True)
+            target = directory / f"{song_id}{suffix}"
+            previous = self._audio_files.get(song_id)
+            if previous is not None and previous != target:
+                try:
+                    previous.unlink()
+                except OSError:
+                    pass
+            shutil.move(str(source_path), str(target))
+            self._audio_files[song_id] = target
+            self._suppressed_catalog_audio.discard(song_id)
             self.dj.analysis_cache.clear(song_id)
             return target
 
     def delete_audio(self, song_id: str) -> None:
         with self._lock:
+            if song_id not in self.catalog.songs:
+                raise NotFoundError(f"Unknown song {song_id!r}")
             path = self._audio_files.pop(song_id, None)
-            if path is None:
+            if path is None and (
+                song_id not in self._catalog_recipes
+                or song_id in self._suppressed_catalog_audio
+            ):
                 raise NotFoundError(f"No audio stored for song {song_id!r}")
+            self._suppressed_catalog_audio.add(song_id)
             self.dj.analysis_cache.clear(song_id)
-            try:
-                path.unlink()
-            except OSError:
-                pass
+            if path is not None:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
 
     def _rebuild(self) -> None:
         self.graph = GraphEngine(self.catalog, self.settings)
@@ -674,7 +739,7 @@ class MusicLibrary:
             to_audio = self.audio_file(to_song_id)
             if from_audio is None or to_audio is None:
                 raise LibraryError(
-                    "Both songs must have uploaded audio files before a playable transition can be rendered."
+                    "Both songs must have audio files before a playable transition can be rendered."
                 )
             transition_id = self._transition_key(from_song_id, to_song_id, plan)
             output = self.settings.transitions_dir / f"{transition_id}.wav"

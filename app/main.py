@@ -3,10 +3,22 @@
 from __future__ import annotations
 
 import mimetypes
+import os
+import shutil
+import tempfile
+import zipfile
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+
+# Per-file ceiling for DJ Set bulk uploads. Streamed straight to disk so large
+# mixes do not accumulate in memory.
+DJ_SET_MAX_BYTES = 1024 * 1024 * 1024  # 1 GiB per file
+DJ_SET_SINGER = "DJ Set Upload"
+DJ_SET_GENRE = "dj-set"
+AUDIO_EXTENSIONS_LOWER = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".webm"}
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -60,16 +72,19 @@ from app.schemas import (
 API_DESCRIPTION = """
 Interactive API reference for the **Music Discovery Graph** and its **AI DJ Mixing Engine**.
 
-Two data layers are kept deliberately separate:
+The 200-song catalog contains **100 original modern tracks** and **100 well-known
+public-domain compositions** (pre-1930), all with real playable original synthesized
+audio generated deterministically on demand and cached locally in `user_data/audio/`.
+No copyrighted sound recordings, downloads or pretrained weights are bundled.
 
-* **Recommendation graph** — synthetic/user-provided catalog metadata scored with NetworkX.
+* **Recommendation graph** — NetworkX scoring over catalog features measured from the
+  synthesized waveforms (or user-provided/neutral metadata for uploads).
 * **DJ mixing engine** — real audio measurement via Librosa/SoundFile/SciPy, a feedback-trained
   Scikit-learn model with an explicit `rule_based_fallback`, and FFmpeg-free WAV/FLAC rendering.
 
 Unreliable measurements are returned as `null` with warnings; they are never fabricated.
-Uploaded audio is stored locally and never leaves your machine.
-
-Use the tags below to jump between endpoint groups, or expand any endpoint to try it live.
+Audio never leaves your machine. Use the tags below to jump between endpoint groups,
+or expand any endpoint to try it live.
 """
 
 TAGS_METADATA = [
@@ -111,6 +126,16 @@ TAGS_METADATA = [
     {
         "name": "Playlists",
         "description": "Create and manage playlists and their song memberships.",
+    },
+    {
+        "name": "DJ Set",
+        "description": (
+            "Bulk upload of many audio files at once (including a ZIP archive or a "
+            "single long recorded mix). Files are streamed to disk, each becomes a "
+            "playable song in the catalog, and they can then be analyzed and mixed in "
+            "the DJ Mix tab. Audio is stored under ``user_data/audio/`` and never leaves "
+            "your machine."
+        ),
     },
 ]
 
@@ -284,7 +309,7 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         "/api/v1/songs",
         tags=["Songs"],
         summary="List catalog and uploaded songs",
-        description="Returns all synthetic catalog songs plus user-uploaded songs, with audio availability flags.",
+        description="Returns all 200 original/public-domain catalog songs plus user-uploaded songs, with audio availability flags.",
         response_model=list[SongSummaryOut],
     )
     def list_songs(request: Request) -> list[SongSummaryOut]:
@@ -303,7 +328,7 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         "/api/v1/songs/{song_id}",
         tags=["Songs"],
         summary="Get song details",
-        description="Returns full metadata, segments, and synthetic/user-provided feature values for one song.",
+        description="Returns full metadata, segments, and measured or user-provided feature values for one song.",
         response_model=SongDetailOut,
     )
     def get_song(song_id: str, request: Request) -> SongDetailOut:
@@ -459,13 +484,184 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
             library.audio_song_ids,
         )
 
+    # ------------------------------------------------------------------
+    # DJ Set bulk upload
+    # ------------------------------------------------------------------
+
+    async def _stream_request_body(request: Request, limit: int) -> tuple[Path, int]:
+        """Stream the request body to a temp file, enforcing ``limit`` bytes.
+
+        Returns ``(path, size_bytes)``. The caller removes/moves the temp file.
+        No multipart parsing is used, so ``python-multipart`` is not required.
+        """
+
+        temp_path = Path(tempfile.mkstemp(prefix="djset_", suffix=".part")[1])
+        total = 0
+        try:
+            with temp_path.open("wb") as out:
+                async for chunk in request.stream():
+                    total += len(chunk)
+                    if total > limit:
+                        raise HTTPException(
+                            status_code=413,
+                            detail=(
+                                f"Audio file is larger than "
+                                f"{limit // (1024 * 1024)} MB."
+                            ),
+                        )
+                    out.write(chunk)
+        except HTTPException:
+            temp_path.unlink(missing_ok=True)
+            raise
+        except Exception:
+            temp_path.unlink(missing_ok=True)
+            raise
+        return temp_path, total
+
+    def _analysis_out(analysis) -> dict | None:
+        if analysis is None:
+            return None
+        return {
+            "bpm": analysis.bpm,
+            "key_camelot": analysis.key_camelot,
+            "key_confidence": analysis.key_confidence,
+            "loudness_lufs": analysis.loudness_lufs,
+            "duration_sec": analysis.duration_sec,
+        }
+
+    async def _store_one_dj_set_track(library, temp_path: Path, filename: str, analyze: bool) -> dict:
+        name = filename or "untitled"
+        title = Path(name).stem or "Untitled track"
+        try:
+            song = library.add_song(
+                SongCreateRequest(
+                    title=title,
+                    singer=DJ_SET_SINGER,
+                    genres=[DJ_SET_GENRE],
+                    duration_sec=210,
+                )
+            )
+            saved = library.save_audio_streamed(song.song_id, name, temp_path)
+            analysis = None
+            if analyze:
+                analysis = library.dj.analyze(song.song_id, saved, force=True)
+            return {
+                "filename": name,
+                "song_id": song.song_id,
+                "title": song.title,
+                "size_bytes": saved.stat().st_size,
+                "audio_url": f"/api/v1/songs/{song.song_id}/audio",
+                "analysis": _analysis_out(analysis),
+                "status": "ok",
+            }
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+    async def _store_dj_set_zip(library, temp_path: Path, filename: str, analyze: bool) -> dict:
+        tracks: list[dict] = []
+        try:
+            with zipfile.ZipFile(temp_path) as archive:
+                for member in archive.infolist():
+                    if member.is_dir():
+                        continue
+                    suffix = Path(member.filename).suffix.lower()
+                    if suffix not in AUDIO_EXTENSIONS_LOWER:
+                        continue
+                    member_name = Path(member.filename).name
+                    fd, tmp_name = tempfile.mkstemp(
+                        prefix="djset_zip_", suffix=suffix
+                    )
+                    member_path = Path(tmp_name)
+                    with os.fdopen(fd, "wb") as out:
+                        with archive.open(member) as src:
+                            shutil.copyfileobj(src, out)
+                    try:
+                        song = library.add_song(
+                            SongCreateRequest(
+                                title=member_name,
+                                singer=DJ_SET_SINGER,
+                                genres=[DJ_SET_GENRE],
+                                duration_sec=210,
+                            )
+                        )
+                        saved = library.save_audio_streamed(
+                            song.song_id, member_name, member_path
+                        )
+                        analysis = None
+                        if analyze:
+                            analysis = library.dj.analyze(song.song_id, saved, force=True)
+                        tracks.append(
+                            {
+                                "filename": member_name,
+                                "song_id": song.song_id,
+                                "title": song.title,
+                                "size_bytes": saved.stat().st_size,
+                                "audio_url": f"/api/v1/songs/{song.song_id}/audio",
+                                "analysis": _analysis_out(analysis),
+                                "status": "ok",
+                            }
+                        )
+                    finally:
+                        member_path.unlink(missing_ok=True)
+        finally:
+            temp_path.unlink(missing_ok=True)
+        return {
+            "filename": filename,
+            "status": "ok",
+            "tracks": tracks,
+        }
+
+    @app.post(
+        "/api/v1/dj-set/upload",
+        tags=["DJ Set"],
+        summary="Stream one audio file or a ZIP archive for a DJ set",
+        description=(
+            "Stream one audio file or a ZIP archive as the raw request body (named "
+            "with the ``filename`` query parameter). Each track becomes a playable "
+            "song in the catalog and can be analyzed and mixed in the DJ Mix tab. "
+            "Set ``analyze=true`` to measure BPM, key and energy on each track. "
+            "Upload many files by sending several requests, or pack them into one .zip."
+        ),
+    )
+    async def dj_set_upload(
+        request: Request,
+        filename: str = Query(
+            default="upload",
+            description="Original file name, used for its extension and track title.",
+        ),
+        analyze: bool = Query(
+            False, description="Measure BPM, key and energy on each track after storing."
+        ),
+    ) -> dict:
+        library: MusicLibrary = request.app.state.library
+        temp_path, size = await _stream_request_body(request, DJ_SET_MAX_BYTES)
+        try:
+            suffix = Path(filename).suffix.lower()
+            if suffix == ".zip":
+                outcome = await _store_dj_set_zip(library, temp_path, filename, analyze=analyze)
+                results = outcome.get("tracks", [])
+                uploaded = len(results)
+            else:
+                outcome = await _store_one_dj_set_track(library, temp_path, filename, analyze=analyze)
+                results = [outcome] if outcome.get("status") == "ok" else [outcome]
+                uploaded = 1 if outcome.get("status") == "ok" else 0
+            return {
+                "uploaded": uploaded,
+                "total": len(results),
+                "results": results,
+                "size_bytes": size,
+                "audio_dir": str(library.settings.audio_dir),
+            }
+        finally:
+            temp_path.unlink(missing_ok=True)
+
     @app.post(
         "/api/v1/recommendations",
         tags=["Recommendations"],
         summary="Score recommendations from a seed song",
         description=(
             "Runs the NetworkX recommendation graph with optional preferences, intent profile, "
-            "and weight overrides. Uses synthetic/user-provided metadata, not real audio analysis."
+            "and weight overrides. Uses catalog features measured from synthesized audio (or user-provided metadata for uploads)."
         ),
         response_model=RecommendationResponse,
     )
