@@ -495,7 +495,9 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         No multipart parsing is used, so ``python-multipart`` is not required.
         """
 
-        temp_path = Path(tempfile.mkstemp(prefix="djset_", suffix=".part")[1])
+        temp_fd, tmp_name = tempfile.mkstemp(prefix="djset_", suffix=".part")
+        os.close(temp_fd)
+        temp_path = Path(tmp_name)
         total = 0
         try:
             with temp_path.open("wb") as out:
