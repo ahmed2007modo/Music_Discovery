@@ -8,6 +8,8 @@ Reads ``fma_metadata/tracks.csv`` (CC BY 4.0 metadata) and the extracted
   waveform with Librosa/SoundFile when the file can be decoded.
 * ``data/catalog.json`` — artists, albums, genres, producers and labels derived
   from the metadata.
+* Each imported track's MP3 is also staged into ``user_data/audio/`` so it is
+  playable via ``/api/v1/songs/{song_id}/audio`` (this directory is git-ignored).
 
 The audio files themselves are NOT written to Git (they live under
 ``fma_work/fma_small/`` and ``user_data/audio/``, both ignored).
@@ -29,6 +31,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -280,6 +283,14 @@ def main() -> None:
             }
         )
         license_index[row["song_id"]] = row["license"]
+
+        # Stage the track's audio so it is playable via
+        # /api/v1/songs/{song_id}/audio (user_data/audio/ is git-ignored).
+        if audio_path is not None and audio_path.is_file():
+            target_audio = SETTINGS.audio_dir / f"{row['song_id']}.mp3"
+            if not target_audio.exists():
+                target_audio.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(audio_path, target_audio)
 
         # Write incrementally so progress is preserved even if the run is
         # interrupted (measuring thousands of MP3s takes hours).
