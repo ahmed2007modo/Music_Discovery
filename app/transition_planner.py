@@ -21,15 +21,26 @@ from app.models import Song
 from app.transition_analyzer import TransitionAnalyzer
 
 # Available mixing strategies (technique -> short description).
+#
+# These are candidate actions, not ground-truth labels.  The adaptive decision
+# engine selects among them per track pair using BPM/Energy guidelines as
+# context, never as fixed BPM-to-technique or Energy-to-technique mappings.
 TECHNIQUES: dict[str, str] = {
     "beatmatched_crossfade": "Beat-aligned crossfade with a small tempo nudge.",
+    "crossfade": "Simple equal-power crossfade.",
+    "eq_swap": "Gradual multi-band EQ exchange (bass/mid/high) between tracks.",
     "smooth_crossfade": "Longer equal-power crossfade for highly compatible tracks.",
     "bass_conscious_transition": "Equal-power crossfade with low-frequency ducking.",
-    "gradual_filter_transition": "Gradual high-pass sweep on the outgoing track.",
+    "filter_transition": "Low-pass sweep on outgoing + high-pass sweep on incoming.",
     "energy_matched_transition": "Short crossfade with gain shaping for energy steps.",
     "crossfade_eq": "Crossfade with bass-conscious EQ.",
     "short_crossfade": "Compact crossfade for moderate compatibility.",
     "fade_out_fade_in": "Sequential fade-out / fade-in when compatibility is low.",
+    "echo_out": "Dub-style echo tail on the outgoing track as it fades out.",
+    "drop_swap": "Incoming track's drop aligned to the transition peak.",
+    "loop_transition": "Outgoing outro section looped while the next track fades in.",
+    "scratch_transition": "Rhythmic amplitude gating (stutter) on the outgoing track.",
+    "phrase_mix": "Transition aligned to detected musical phrase boundaries.",
 }
 
 
@@ -221,25 +232,14 @@ class TransitionPlanner:
 
         transition_start_sec = round(max(0.0, from_dur - from_window), 2)
 
-        # Technique selection.
+        # Technique selection: no fixed BPM-to-technique or Energy-to-technique
+        # mapping here.  When an override is given (used by candidates()) it is
+        # honored; otherwise a neutral default is chosen and the adaptive
+        # decision engine picks among all candidates per track pair.
         if technique_override and technique_override in TECHNIQUES:
             technique = technique_override
-        elif beatmatch and compat_score >= 0.62 and vocal_risk != "high":
-            technique = "beatmatched_crossfade"
-        elif vocal_risk == "high":
-            technique = "bass_conscious_transition"
-            overlap = round(min(overlap, 7.0), 2)
-        elif compat_score >= 0.72:
-            technique = "smooth_crossfade"
-        elif bass_risk == "high":
-            technique = "bass_conscious_transition"
-        elif compat_score >= 0.50:
-            technique = "crossfade_eq"
-        elif energy_score < 0.35 or bpm_score < 0.35:
-            technique = "fade_out_fade_in"
-            overlap = round(min(overlap, 6.0), 2)
         else:
-            technique = "short_crossfade"
+            technique = "smooth_crossfade"
 
         # EQ plan targets bass clash; renderer applies it as filters.
         eq_plan: dict[str, float | bool] = {
@@ -265,9 +265,7 @@ class TransitionPlanner:
             eq_plan["apply_eq"] = False
             volume_automation["from_curve"] = "linear_out"
             volume_automation["to_curve"] = "linear_in"
-        elif technique == "gradual_filter_transition":
-            # Gradual filter sweep implemented as a stronger low-pass on the
-            # outgoing track (renderer applies it across its window).
+        elif technique == "filter_transition":
             eq_plan["lowpass_prev_hz"] = 2200.0
             eq_plan["duck_prev_bass_db"] = -2.0
             overlap = round(clamp(overlap + 2.0, 4.0, 16.0), 2)
@@ -279,7 +277,7 @@ class TransitionPlanner:
         elif technique == "bass_conscious_transition":
             eq_plan["duck_prev_bass_db"] = -4.0
             eq_plan["duck_next_bass_db"] = -5.0
-        elif technique in {"equal_power_crossfade", "smooth_crossfade"}:
+        elif technique in {"smooth_crossfade", "beatmatched_crossfade", "crossfade"}:
             volume_automation["from_curve"] = "equal_power_out"
             volume_automation["to_curve"] = "equal_power_in"
 
@@ -374,11 +372,18 @@ class TransitionPlanner:
         specs: list[tuple[str, float]] = [
             ("smooth_crossfade", clamp(overlap + 2.0, 4.0, 16.0)),
             ("beatmatched_crossfade", overlap),
+            ("crossfade", clamp(overlap, 3.0, 12.0)),
+            ("eq_swap", clamp(overlap, 4.0, 14.0)),
             ("bass_conscious_transition", clamp(overlap, 3.0, 12.0)),
-            ("gradual_filter_transition", clamp(overlap + 1.0, 4.0, 16.0)),
+            ("filter_transition", clamp(overlap + 1.0, 4.0, 16.0)),
             ("energy_matched_transition", clamp(overlap - 1.0, 3.0, 12.0)),
             ("short_crossfade", clamp(overlap - 2.0, 2.5, 10.0)),
             ("fade_out_fade_in", clamp(overlap - 3.0, 2.5, 8.0)),
+            ("echo_out", clamp(overlap + 1.0, 4.0, 14.0)),
+            ("drop_swap", clamp(overlap, 4.0, 14.0)),
+            ("loop_transition", clamp(overlap + 1.0, 5.0, 16.0)),
+            ("scratch_transition", clamp(overlap - 1.0, 3.0, 10.0)),
+            ("phrase_mix", clamp(overlap, 4.0, 14.0)),
         ]
         plans: list[TransitionPlan] = []
         seen: set[tuple[str, float]] = set()

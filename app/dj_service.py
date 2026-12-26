@@ -24,6 +24,7 @@ from app.dj_features import build_feature_row
 from app.dj_ml import MixDecisionEngine, MixFeedbackStore, MixModelError
 from app.models import Song
 from app.transition_analyzer import TransitionAnalyzer
+from app.transition_decision import AdaptiveDJDecisionEngine
 from app.transition_planner import TransitionPlanner, TransitionPlan
 from app.transition_renderer import RenderResult, TransitionRenderer, TransitionRenderError
 from app.transition_validator import TransitionPlanValidator
@@ -94,7 +95,10 @@ class DJMixingService:
         self.feedback_store = MixFeedbackStore(
             settings.mix_db_path, min_examples=settings.min_training_examples
         )
-        self.decision_engine = MixDecisionEngine(self.feedback_store)
+        self.ml_engine = MixDecisionEngine(self.feedback_store)
+        self.decision_engine = AdaptiveDJDecisionEngine(
+            self.planner, self.feedback_store, ml_engine=self.ml_engine
+        )
 
     # ------------------------------------------------------------------
     # Layer 1: Real audio analysis
@@ -147,23 +151,16 @@ class DJMixingService:
         if from_analysis and to_analysis:
             compatibility = analyze_compatibility(from_analysis, to_analysis)
 
-        candidates = self.planner.candidates(
+        return self.decision_engine.decide(
             from_song,
             to_song,
-            compatibility=compatibility,
+            from_analysis,
+            to_analysis,
+            compatibility,
             from_duration_sec=from_analysis.duration_sec if from_analysis else None,
             to_duration_sec=to_analysis.duration_sec if to_analysis else None,
             from_loudness_db=from_analysis.loudness_lufs if from_analysis else None,
             to_loudness_db=to_analysis.loudness_lufs if to_analysis else None,
-            can_render_audio=bool(from_path and to_path),
-        )
-        valid_candidates = self.validator.filter(
-            candidates,
-            from_duration_sec=from_analysis.duration_sec if from_analysis else None,
-            to_duration_sec=to_analysis.duration_sec if to_analysis else None,
-        )
-        return self.decision_engine.select(
-            valid_candidates or candidates, from_analysis, to_analysis, compatibility
         )
 
     def features_for_plan(
