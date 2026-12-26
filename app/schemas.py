@@ -33,6 +33,7 @@ class RecommendationRequest(APIModel):
     limit: int = Field(default=5, ge=1, le=20)
     preferences: PreferencesIn = Field(default_factory=PreferencesIn)
     weights: dict[str, float] | None = None
+    playlist_id: str | None = Field(default=None, min_length=1)
 
     @field_validator("weights")
     @classmethod

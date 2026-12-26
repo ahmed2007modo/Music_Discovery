@@ -1,7 +1,7 @@
 """Convenience launcher for the Music Discovery Graph API.
 
 Examples:
-    python run.py                       # http://127.0.0.1:8000
+    python run.py                       # http://127.0.0.1:8020
     python run.py --reload              # auto-reload for development
     python run.py --host 0.0.0.0 --port 8080
     python run.py --open                # open the web UI in a browser
@@ -50,9 +50,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--port",
         type=int,
-        default=DEFAULT_BACKEND_PORT,
+        default=8080,
         help=(
-            "Port to listen on (default: 8000). If it is busy, the next free "
+            "Port to listen on (default: 8010). If it is busy, the next free "
             "port is used automatically."
         ),
     )

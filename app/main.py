@@ -210,7 +210,8 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Self-hosted Swagger UI assets: /docs works offline and inside run.exe.
+    # Self-hosted Swagger UI assets: /docs always represents the backend API,
+    # works offline and inside the frozen run.exe (no CDN dependency).
     swagger_dir = settings.web_dir / "swagger"
     if swagger_dir.exists():
         app.mount("/swagger-assets", StaticFiles(directory=str(swagger_dir)), name="swagger")
@@ -679,11 +680,23 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
                 detail=f"Unknown song {payload.song_id!r}",
             )
 
+        # Resolve playlist if specified.
+        playlist_song_ids: set[str] | None = None
+        if payload.playlist_id is not None:
+            if not library.has_playlist(payload.playlist_id):
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Unknown playlist {payload.playlist_id!r}",
+                )
+            playlist_record = library.get_playlist(payload.playlist_id)
+            playlist_song_ids = set(playlist_record.song_ids)
+
         result = library.engine.recommend(
             seed_id=payload.song_id,
             preferences=payload.preferences,
             limit=payload.limit,
             weights_override=payload.weights,
+            playlist_song_ids=playlist_song_ids,
         )
 
         embeddings = (

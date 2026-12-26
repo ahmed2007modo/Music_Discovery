@@ -204,6 +204,7 @@
         body: JSON.stringify({
           song_id: state.seedId,
           limit: Number($("#limit").value),
+          playlist_id: $("#playlist-scope").value || undefined,
           preferences: {
             tempo: $("#pref-tempo").value,
             energy: $("#pref-energy").value,
@@ -232,10 +233,18 @@
       .map(([name, value]) => `<span class="chip">${esc(label(name))} ${Math.round(value * 100)}%</span>`)
       .join("");
 
+    const playlistScope = $("#playlist-scope").value;
+    const scopeChip = playlistScope
+      ? `<span class="chip">playlist: ${esc(
+          state.playlists.find((p) => p.playlist_id === playlistScope)?.name ||
+            playlistScope
+        )}</span>`
+      : "";
+
     heading.innerHTML = `
       <div>
         <h2>Recommendations for ${esc(result.seed.title)}</h2>
-        <p class="muted">Profile: ${esc(result.meta.intent_profile)} · ${result.meta.candidate_count} candidates · ${esc(result.meta.data_source)} data</p>
+        <p class="muted">Profile: ${esc(result.meta.intent_profile)} · ${result.meta.candidate_count} candidates · ${esc(result.meta.data_source)} data ${scopeChip}</p>
       </div>
       <div class="chips">${weights}</div>`;
 
@@ -378,6 +387,10 @@
 
   $("#seed-select").addEventListener("change", (event) => {
     selectSeed(event.target.value);
+  });
+  $("#playlist-scope").addEventListener("change", () => {
+    const hint = $("#playlist-scope-hint");
+    if (hint) hint.hidden = $("#playlist-scope").value === "";
   });
 
   $("#recommend-btn").addEventListener("click", getRecommendations);
@@ -681,6 +694,26 @@
     $("#add-playlist-select").innerHTML = options;
   }
 
+  function populatePlaylistScope() {
+    const select = $("#playlist-scope");
+    if (!select) return;
+    const current = select.value;
+    const options = state.playlists.length
+      ? state.playlists
+          .map(
+            (playlist) =>
+              `<option value="${esc(playlist.playlist_id)}">${esc(playlist.name)} (${playlist.songs.length})</option>`
+          )
+          .join("")
+      : "";
+    select.innerHTML = '<option value="">All songs</option>' + options;
+    if ([...select.options].some((option) => option.value === current)) {
+      select.value = current;
+    }
+    const hint = $("#playlist-scope-hint");
+    if (hint) hint.hidden = select.value === "";
+  }
+
   function populateTransitionSelects(defaultFrom = null) {
     const fromSel = $("#transition-from");
     const toSel = $("#transition-to");
@@ -970,6 +1003,7 @@
     populateSeedSelect($("#seed-search").value);
     populateSongSelect();
     populatePlaylistSelect();
+    populatePlaylistScope();
     renderLibrary();
     renderPlaylists();
     populateTransitionSelects();
@@ -985,6 +1019,7 @@
       populateSeedSelect();
       populateSongSelect();
       populatePlaylistSelect();
+      populatePlaylistScope();
       renderLibrary();
       renderPlaylists();
       populateTransitionSelects();

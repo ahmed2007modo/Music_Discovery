@@ -134,6 +134,7 @@ class Song(StrictModel):
     segments: Segments
     source: Literal["generated", "public_domain", "synthetic", "user"] = "generated"
     license: str | None = None
+    audio_url: str | None = None
 
     @field_validator("genre_ids", "producer_ids")
     @classmethod

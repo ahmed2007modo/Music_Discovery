@@ -184,6 +184,7 @@ class RecommendationEngine:
         preferences,
         limit: int = 5,
         weights_override: dict[str, float] | None = None,
+        playlist_song_ids: set[str] | None = None,
     ) -> RecommendationResult:
         if seed_id not in self.catalog.songs:
             raise KeyError(f"Unknown song {seed_id!r}")
@@ -195,6 +196,9 @@ class RecommendationEngine:
         scored: list[Recommendation] = []
         for candidate_info in candidates:
             if candidate_info.song_id == seed_id:
+                continue
+            # Skip candidates not in the requested playlist.
+            if playlist_song_ids is not None and candidate_info.song_id not in playlist_song_ids:
                 continue
             candidate = self.catalog.song(candidate_info.song_id)
             transition = self.transition.score(

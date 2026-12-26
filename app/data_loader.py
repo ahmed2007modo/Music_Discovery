@@ -61,10 +61,9 @@ def _build_entities(
 
 
 def _validate_catalog(catalog: MusicCatalog) -> None:
-    if len(catalog.songs) < 20:
-        raise DataValidationError(
-            f"Expected at least 20 songs, found {len(catalog.songs)}"
-        )
+    # Minimum song count removed: the catalog can start empty.
+    # Songs are added manually via the DJ Set upload endpoint.
+    pass
 
     for artist in catalog.artists.values():
         if artist.label_id not in catalog.labels:
@@ -115,18 +114,22 @@ def _validate_catalog(catalog: MusicCatalog) -> None:
                     f"{producer_id}"
                 )
 
-        artist = catalog.artists[song.artist_id]
-        album = catalog.albums[song.album_id]
-        if album.artist_id != song.artist_id:
-            raise DataValidationError(
-                f"Song {song.song_id} is by {song.artist_id} but its album "
-                f"belongs to {album.artist_id}"
-            )
-        if song.label_id != artist.label_id:
-            raise DataValidationError(
-                f"Song {song.song_id} label {song.label_id} does not match "
-                f"artist label {artist.label_id}"
-            )
+        # For user-sourced (Spotify-imported) songs, skip strict
+        # artist-album/label matching: a track can appear on an album by
+        # a different artist (collaborations, compilations, soundtracks).
+        if song.source != "user":
+            artist = catalog.artists[song.artist_id]
+            album = catalog.albums[song.album_id]
+            if album.artist_id != song.artist_id:
+                raise DataValidationError(
+                    f"Song {song.song_id} is by {song.artist_id} but its "
+                    f"album belongs to {album.artist_id}"
+                )
+            if song.label_id != artist.label_id:
+                raise DataValidationError(
+                    f"Song {song.song_id} label {song.label_id} does not "
+                    f"match artist label {artist.label_id}"
+                )
 
 
 def validate_catalog(catalog: MusicCatalog) -> None:

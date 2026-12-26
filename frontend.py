@@ -238,7 +238,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Serve the Music Discovery Graph UI.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_FRONTEND_PORT)
-    parser.add_argument("--api", default=None, help="Backend URL (e.g. http://127.0.0.1:8000)")
+    parser.add_argument("--api", default=None, help="Backend URL (e.g. http://127.0.0.1:8010)")
     parser.add_argument("--no-fallback", action="store_true", dest="no_fallback")
     parser.add_argument("--open", action="store_true", dest="open_browser")
     return parser.parse_args(argv)

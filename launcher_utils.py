@@ -23,9 +23,9 @@ import time
 from pathlib import Path
 from urllib import error, request
 
-DEFAULT_BACKEND_PORT = 8000
+DEFAULT_BACKEND_PORT = 8020
 DEFAULT_FRONTEND_PORT = 8080
-DEFAULT_API_URL = "http://127.0.0.1:8000"
+DEFAULT_API_URL = "http://127.0.0.1:8010"
 RUNTIME_FILENAME = "runtime.json"
 
 

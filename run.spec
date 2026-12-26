@@ -4,14 +4,8 @@
 Build with:
     .\\.venv\\Scripts\\python.exe -m PyInstaller run.spec --noconfirm --clean
 
-The resulting executable bundles the FastAPI app, the web UI, the synthetic
-JSON dataset and the AI DJ Mixing Engine (Librosa/SciPy/SoundFile/Scikit-learn).
-It starts the same server as ``python run.py`` and measures uploaded audio on
-demand.
-
-If UPX is available (``--upx-dir``), bundled DLLs are packed to stay under
-GitHub's 100 MiB file limit. UPX is a build-time packer only; its GPLv2 license
-includes a special exception permitting distribution of packed outputs.
+The resulting executable bundles the FastAPI app, the web UI, the catalog
+data and the AI DJ Mixing Engine. It starts the same server as ``python run.py``.
 """
 
 from PyInstaller.utils.hooks import collect_submodules
