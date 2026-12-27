@@ -9,10 +9,22 @@
   "use strict";
 
   // ------------------------------------------------------------------
-  // Helpers
+  // Safe DOM helpers
   // ------------------------------------------------------------------
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  function val(sel) {
+    const el = $(sel);
+    return el ? el.value : "";
+  }
+
+  function numVal(sel, def = 0) {
+    const el = $(sel);
+    if (!el) return def;
+    const n = Number(el.value);
+    return Number.isFinite(n) ? n : def;
+  }
 
   let toastTimer = null;
   function toast(msg, isError = false) {
@@ -88,7 +100,7 @@
 
       state.analyser = state.audioCtx.createAnalyser();
       state.analyser.fftSize = 2048;
-      state.analyser.smoothingTimeConstant = 0.4;
+      state.analyser.smoothingTimeConstant = 0.3;
 
       state.eqBass = state.audioCtx.createBiquadFilter();
       state.eqBass.type = "lowshelf"; state.eqBass.frequency.value = 320; state.eqBass.gain.value = 0;
@@ -153,7 +165,7 @@
     }
 
     function play() {
-      if (!state.audioCtx) return;
+      if (!state.audioCtx) { toast("Initialize audio first", true); return false; }
       if (state.audioCtx.state === "suspended") state.audioCtx.resume();
       if (state.sourceA) { try { state.sourceA.stop(); } catch (_) {} state.sourceA.disconnect(); }
       if (state.sourceB) { try { state.sourceB.stop(); } catch (_) {} state.sourceB.disconnect(); }
@@ -172,6 +184,7 @@
       state.duration = state.bufferA ? state.bufferA.duration : 0;
       updateUI();
       requestAnimationFrame(loop);
+      return true;
     }
 
     function pause() {
@@ -255,7 +268,7 @@
   })();
 
   // ------------------------------------------------------------------
-  // Visualizer — Sonic Core (real audio data)
+  // Visualizer — Sonic Core (real audio data from AnalyserNode)
   // ------------------------------------------------------------------
   const visualizer = (() => {
     const canvas = $("#visualizerCanvas");
@@ -267,7 +280,7 @@
       const dpr = window.devicePixelRatio || 1;
       const r = canvas.getBoundingClientRect();
       w = r.width; h = r.height;
-      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.width = Math.max(1, w * dpr); canvas.height = Math.max(1, h * dpr);
       ctx.scale(dpr, dpr);
     }
     window.addEventListener("resize", resize);
@@ -277,7 +290,6 @@
     if (!analyser) return { draw() {}, start() {}, stop() {} };
     const freqData = new Uint8Array(analyser.frequencyBinCount);
     const timeData = new Uint8Array(analyser.frequencyBinCount);
-    let energyHistory = [];
 
     function draw() {
       if (!state.visualizerEnabled || !state.analyser) {
@@ -362,7 +374,7 @@
       const dpr = window.devicePixelRatio || 1;
       const r = canvas.getBoundingClientRect();
       w = r.width; h = r.height;
-      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.width = Math.max(1, w * dpr); canvas.height = Math.max(1, h * dpr);
       canvas.style.width = w + "px"; canvas.style.height = h + "px";
       draw();
     }
@@ -596,9 +608,16 @@
       const result = await api("/recommendations", {
         method: "POST",
         body: JSON.stringify({
-          song_id: state.seedId, limit: Number($("#limit").value),
-          playlist_id: $("#playlist-scope").value || undefined,
-          preferences: { tempo: $("#pref-tempo").value, energy: $("#pref-energy").value, vibe: $("#pref-vibe").value, transition: $("#pref-transition").value, discovery: $("#pref-discovery").value },
+          song_id: state.seedId,
+          limit: numVal("#limit", 5),
+          playlist_id: val("#playlist-scope") || undefined,
+          preferences: {
+            tempo: val("#pref-tempo") || "any",
+            energy: val("#pref-energy") || "any",
+            vibe: val("#pref-vibe") || "any",
+            transition: val("#pref-transition") || "any",
+            discovery: val("#pref-discovery") || "any",
+          },
         }),
       });
       renderResults(result);
@@ -610,7 +629,7 @@
     const heading = $("#results-heading"); if (heading) heading.hidden = false;
     state.lastRecommendations = result.recommendations || [];
     const container = $("#results"); if (!container) return;
-    if (!result.recommendations.length) {
+    if (!result.recommendations || !result.recommendations.length) {
       container.innerHTML = '<p class="empty" style="color:var(--muted-grey);border:1px dashed rgba(119,127,121,0.2);border-radius:8px;padding:1.4rem;text-align:center;">No candidates found.</p>';
       populateTransitionSelects(); return;
     }
@@ -622,21 +641,23 @@
         if (ts) ts.value = to; if (fs) fs.value = from; generateTransition();
       });
     });
-    populateTransitionSelects(result.seed.song_id);
+    populateTransitionSelects(result.seed && result.seed.song_id ? result.seed.song_id : state.seedId);
   }
 
   function renderResultCard(rec) {
-    const percent = Math.round(rec.final_score * 100);
-    const factors = (rec.explanation && rec.explanation.factors || []).map((f) =>
-      `<div class="factor"><span class="name">${esc(f.name)}</span><span class="bar"><i style="width:${Math.round(f.score * 100)}%"></i></span><span class="val">${fmt(f.score)}</span></div><p class="factor-detail">${esc(f.detail)}</p>`).join("");
-    const caveats = (rec.explanation && rec.explanation.caveats || []).map((c) => `<p class="caveat">${esc(c)}</p>`).join("");
-    const player = rec.audio_url ? `<audio class="mini-player" controls preload="none" src="${esc(rec.audio_url)}"></audio>` : "";
-    return `<article class="result-card"><div class="rank">#${rec.rank}</div><div class="result-main">
-      <div class="result-head"><h3>${esc(rec.title)}</h3><span class="muted">${esc(rec.artist)} · ${esc(rec.album)}</span><span class="score">${fmt(rec.final_score)}</span></div>
+    const score = rec && rec.final_score != null ? rec.final_score : 0;
+    const percent = Math.round(score * 100);
+    const expl = rec && rec.explanation ? rec.explanation : { factors: [], caveats: [], summary: "" };
+    const factors = (expl.factors || []).map((f) =>
+      `<div class="factor"><span class="name">${esc(f.name)}</span><span class="bar"><i style="width:${Math.round((f.score || 0) * 100)}%"></i></span><span class="val">${fmt(f.score)}</span></div><p class="factor-detail">${esc(f.detail || "")}</p>`).join("");
+    const caveats = (expl.caveats || []).map((c) => `<p class="caveat">${esc(c)}</p>`).join("");
+    const player = rec && rec.audio_url ? `<audio class="mini-player" controls preload="none" src="${esc(rec.audio_url)}"></audio>` : "";
+    return `<article class="result-card"><div class="rank">#${rec && rec.rank != null ? rec.rank : "?"}</div><div class="result-main">
+      <div class="result-head"><h3>${esc(rec && rec.title)}</h3><span class="muted">${esc(rec && rec.artist)} · ${esc(rec && rec.album)}</span><span class="score">${fmt(score)}</span></div>
       <div class="score-bar"><i style="width:${percent}%"></i></div>${player}
-      <div class="chips"><span class="chip">graph ${fmt(rec.graph_score)}</span><span class="chip">transition ${fmt(rec.transition_score)}</span><span class="chip">similarity ${fmt(rec.musical_similarity_score)}</span><span class="chip">instruments ${fmt(rec.instrument_score)}</span></div>
-      <details class="why"><summary>Why this track</summary><p class="summary-text">${esc(rec.explanation && rec.explanation.summary || "")}</p>${factors}${caveats}</details>
-      <div class="transition-inline"><button class="ghost transition-to-btn" type="button" data-song-id="${esc(rec.song_id)}">Load in Player</button></div>
+      <div class="chips"><span class="chip">graph ${fmt(rec && rec.graph_score)}</span><span class="chip">transition ${fmt(rec && rec.transition_score)}</span><span class="chip">similarity ${fmt(rec && rec.musical_similarity_score)}</span><span class="chip">instruments ${fmt(rec && rec.instrument_score)}</span></div>
+      <details class="why"><summary>Why this track</summary><p class="summary-text">${esc(expl.summary)}</p>${factors}${caveats}</details>
+      <div class="transition-inline"><button class="ghost transition-to-btn" type="button" data-song-id="${esc(rec && rec.song_id)}">Load in Player</button></div>
     </div></article>`;
   }
 
@@ -780,7 +801,7 @@
   async function refreshAll() {
     const [s, p] = await Promise.all([api("/songs"), api("/playlists")]);
     state.songs = s; state.playlists = p; state.details = {};
-    populateSeedSelect($("#seed-search").value); populateSongSelect(); populatePlaylistSelect(); populatePlaylistScope();
+    populateSeedSelect(val("#seed-search")); populateSongSelect(); populatePlaylistSelect(); populatePlaylistScope();
     renderLibrary(); renderPlaylists(); populateTransitionSelects();
     await Promise.all([refreshDjAnalysis(), refreshModelStatus()]);
   }
@@ -812,6 +833,7 @@
   window.addEventListener("DOMContentLoaded", () => {
     try {
       $$(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
       const ss = $("#seed-search"); if (ss) ss.addEventListener("input", (e) => { populateSeedSelect(e.target.value); if (state.seedId) selectSeed(state.seedId); });
       const ssel = $("#seed-select"); if (ssel) ssel.addEventListener("change", (e) => selectSeed(e.target.value));
       const ps = $("#playlist-scope"); if (ps) ps.addEventListener("change", () => { const h = $("#playlist-scope-hint"); if (h) h.hidden = ps.value === ""; });
