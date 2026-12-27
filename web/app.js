@@ -34,7 +34,7 @@
     el.classList.toggle("error", isError);
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 4000);
   }
 
   function esc(v) {
@@ -82,7 +82,7 @@
     shuffle: false, repeat: false, volume: 0.8, crossfader: 0.5,
     startTime: 0, pausedTime: 0, animationFrame: null,
     visualizerEnabled: true, beatEnergy: 0, energyHistory: [],
-    queue: [], queueIndex: -1,
+    queue: [], queueIndex: -1, audioReady: false,
   };
 
   // ------------------------------------------------------------------
@@ -92,7 +92,7 @@
     async function init() {
       if (state.audioCtx) return state.audioCtx;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) throw new Error("Web Audio API not supported");
+      if (!AudioCtx) throw new Error("Web Audio API not supported in this browser");
       state.audioCtx = new AudioCtx();
 
       state.masterGain = state.audioCtx.createGain();
@@ -124,6 +124,7 @@
       updateVolume(state.volume);
 
       if (state.audioCtx.state === "suspended") await state.audioCtx.resume();
+      state.audioReady = true;
       return state.audioCtx;
     }
 
@@ -143,14 +144,15 @@
 
     async function loadBuffer(url) {
       const res = await fetch(url);
-      if (!res.ok) throw new Error(`Failed to load audio: ${res.status}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading audio`);
       const ab = await res.arrayBuffer();
       return state.audioCtx.decodeAudioData(ab);
     }
 
     async function loadTrack(songId, track = "A") {
+      if (!state.audioReady) await init();
       const song = state.songs.find((s) => s.song_id === songId) || state.details[songId];
-      if (!song || !song.audio_url) throw new Error("No audio URL for song");
+      if (!song || !song.audio_url) throw new Error("No audio URL for this song");
       const buffer = await loadBuffer(song.audio_url);
       if (track === "A") { state.bufferA = buffer; state.trackAId = songId; }
       else { state.bufferB = buffer; state.trackBId = songId; }
@@ -165,32 +167,40 @@
     }
 
     function play() {
-      if (!state.audioCtx) { toast("Initialize audio first", true); return false; }
+      if (!state.audioCtx) { toast("Audio engine not initialized — click ACTIVATE AUDIO", true); return false; }
+      if (!state.bufferA) { toast("No track loaded — pick a song first", true); return false; }
       if (state.audioCtx.state === "suspended") state.audioCtx.resume();
-      if (state.sourceA) { try { state.sourceA.stop(); } catch (_) {} state.sourceA.disconnect(); }
-      if (state.sourceB) { try { state.sourceB.stop(); } catch (_) {} state.sourceB.disconnect(); }
+
+      // Stop existing sources
+      if (state.sourceA) { try { state.sourceA.stop(0); } catch (_) {} state.sourceA.disconnect(); state.sourceA = null; }
+      if (state.sourceB) { try { state.sourceB.stop(0); } catch (_) {} state.sourceB.disconnect(); state.sourceB = null; }
+
       state.isPlaying = true;
       state.startTime = state.audioCtx.currentTime - state.pausedTime;
-      if (state.bufferA) {
-        state.sourceA = createSource(state.bufferA, state.gainA);
-        state.sourceA.loop = state.repeat;
-        state.sourceA.start(0, state.pausedTime % state.bufferA.duration);
-      }
+
+      // Play Track A
+      state.sourceA = createSource(state.bufferA, state.gainA);
+      state.sourceA.loop = state.repeat;
+      state.sourceA.start(0, state.pausedTime % state.bufferA.duration);
+
+      // Play Track B if crossfader favors it
       if (state.bufferB && state.crossfader > 0.05) {
         state.sourceB = createSource(state.bufferB, state.gainB);
         state.sourceB.loop = state.repeat;
         state.sourceB.start(0, state.pausedTime % state.bufferB.duration);
       }
+
       state.duration = state.bufferA ? state.bufferA.duration : 0;
       updateUI();
       requestAnimationFrame(loop);
+      toast("Playing: " + (state.trackAId ? "track loaded" : ""));
       return true;
     }
 
     function pause() {
       if (!state.isPlaying) return;
-      if (state.sourceA) { try { state.sourceA.stop(); } catch (_) {} state.sourceA.disconnect(); state.sourceA = null; }
-      if (state.sourceB) { try { state.sourceB.stop(); } catch (_) {} state.sourceB.disconnect(); state.sourceB = null; }
+      if (state.sourceA) { try { state.sourceA.stop(0); } catch (_) {} state.sourceA.disconnect(); state.sourceA = null; }
+      if (state.sourceB) { try { state.sourceB.stop(0); } catch (_) {} state.sourceB.disconnect(); state.sourceB = null; }
       state.pausedTime = state.audioCtx.currentTime - state.startTime;
       state.isPlaying = false;
       updateUI();
@@ -198,8 +208,14 @@
     }
 
     function togglePlay() {
-      if (!state.audioCtx) { toast("Initialize audio first", true); return; }
-      if (!state.bufferA) { toast("No track loaded", true); return; }
+      if (!state.audioReady) {
+        audioEngine.init().then(() => {
+          state.audioReady = true;
+          const btn = $("#btnInitAudio"); if (btn) { btn.classList.add("active"); btn.textContent = "AUDIO LIVE"; }
+          if (state.bufferA) play(); else toast("Initialize audio done — now load a track and press Play");
+        }).catch(e => toast(`Audio init failed: ${e.message}`, true));
+        return;
+      }
       if (state.isPlaying) pause(); else play();
     }
 
@@ -233,7 +249,10 @@
     }
 
     async function loadAndPlay(songId) {
-      if (!state.audioCtx) await init();
+      if (!state.audioReady) {
+        try { await audioEngine.init(); state.audioReady = true; const btn = $("#btnInitAudio"); if (btn) { btn.classList.add("active"); btn.textContent = "AUDIO LIVE"; } }
+        catch (e) { toast(`Audio init failed: ${e.message}`, true); return; }
+      }
       try {
         await loadTrack(songId, "A");
         const nextIdx = state.queueIndex >= 0 ? state.queueIndex + 1 : 0;
@@ -242,8 +261,9 @@
         } else { state.bufferB = null; state.trackBId = null; }
         updateTrackInfo();
         waveform.setBuffer(state.bufferA);
+        // Auto-play after load
         play();
-      } catch (e) { toast(`Failed to load track: ${e.message}`, true); }
+      } catch (e) { toast(`Failed to load track: ${e.message}`, true); console.error(e); }
     }
 
     function setEQ(band, value) {
@@ -452,9 +472,10 @@
     if (btnPlay) {
       btnPlay.textContent = state.isPlaying ? "⏸" : "▶";
       btnPlay.classList.toggle("playing", state.isPlaying);
+      btnPlay.disabled = !state.bufferA && !state.audioReady;
     }
     if (btnStatus) {
-      btnStatus.textContent = state.isPlaying ? "Playing" : "Inactive";
+      btnStatus.textContent = state.isPlaying ? "Playing" : (state.bufferA ? "Ready" : "No track");
       btnStatus.classList.toggle("active", state.isPlaying);
     }
     waveform.draw();
@@ -490,8 +511,13 @@
     };
 
     if (els.btnInit) els.btnInit.addEventListener("click", async () => {
-      try { await audioEngine.init(); els.btnInit.classList.add("active"); els.btnInit.textContent = "AUDIO LIVE"; toast("Web Audio API initialized"); }
-      catch (e) { toast(`Audio init failed: ${e.message}`, true); }
+      try {
+        await audioEngine.init();
+        state.audioReady = true;
+        els.btnInit.classList.add("active");
+        els.btnInit.textContent = "AUDIO LIVE";
+        toast("Web Audio API initialized — load a track and press Play");
+      } catch (e) { toast(`Audio init failed: ${e.message}`, true); }
     });
     if (els.btnPlay) els.btnPlay.addEventListener("click", audioEngine.togglePlay);
     if (els.btnPrev) els.btnPrev.addEventListener("click", () => audioEngine.prevTrack());
