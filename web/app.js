@@ -693,12 +693,20 @@
   function renderLibrary() {
     const grid = $("#library-grid"); if (!grid) return;
     const term = ($("#library-search").value || "").trim().toLowerCase();
-    const items = state.songs.filter((s) => `${s.title} ${s.artist} ${s.genres.join(" ")}`.toLowerCase().includes(term));
-    if (!items.length) { grid.innerHTML = '<p class="empty" style="color:var(--muted-grey);border:1px dashed rgba(119,127,121,0.2);border-radius:8px;padding:1.4rem;text-align:center;">No songs match.</p>'; return; }
+    let items = [];
+    try {
+      items = state.songs.filter((s) => {
+        const g = Array.isArray(s.genres) ? s.genres.join(" ") : "";
+        return `${s.title || ""} ${s.artist || ""} ${g}`.toLowerCase().includes(term);
+      });
+    } catch (e) {
+      items = state.songs.slice();
+    }
+    if (!items.length) { grid.innerHTML = '<p class="empty" style="color:var(--muted-grey);border:1px dashed rgba(119,127,121,0.2);border-radius:8px;padding:1.4rem;text-align:center;">No songs in library. Add songs via Upload or DJ Set Upload.</p>'; return; }
     grid.innerHTML = items.map((song) => {
       const badge = sourceBadge(song.source);
       const key = song.key ? song.key.camelot : "—";
-      const fg = (song.genres && song.genres.length) ? song.genres[0] : "—";
+      const fg = Array.isArray(song.genres) && song.genres.length ? song.genres[0] : "—";
       const player = song.audio_url ? `<audio class="mini-player" controls preload="none" src="${esc(song.audio_url)}"></audio>` : "";
       return `<article class="song-card"><button class="song-card-body" data-id="${esc(song.song_id)}" type="button"><h3>${esc(song.title)}</h3><p class="by">${esc(song.artist)}</p><div class="chips">${badge}<span class="chip">${esc(fg)}</span></div><div class="meta"><span class="chip">${fmt(song.bpm, 0)} BPM</span><span class="chip">energy ${fmt(song.energy)}</span><span class="chip">${esc(key)}</span></div></button>${player}</article>`;
     }).join("");
