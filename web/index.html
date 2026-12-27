@@ -3,53 +3,56 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Music Discovery Graph</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c5cff'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E" />
+  <title>DJOID RAVE PLAYER — Experimental Music Experience</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090B0A'/%3E%3Cpath d='M32 8L52 48L12 48Z' fill='none' stroke='%23B7FF35' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%23B7FF35' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <div class="grain"></div>
+  <div class="rave-bg" id="raveBg"></div>
+  <div class="mouse-follower" id="mouseFollower"></div>
+
   <header class="topbar">
     <div class="brand">
-      <div class="logo" aria-hidden="true">◈</div>
+      <div class="logo" aria-hidden="true">▶</div>
       <div>
-        <h1>Music Discovery Graph</h1>
-        <p class="tagline">Graph relationships + segment compatibility</p>
+        <h1>DJOID RAVE PLAYER</h1>
+        <p class="tagline">Experimental audio experience · Real Web Audio API · No simulated processing</p>
       </div>
     </div>
     <nav class="tabs" aria-label="Sections">
-      <button class="tab active" data-tab="discover">Discover</button>
-      <button class="tab" data-tab="library">Library</button>
-      <button class="tab" data-tab="upload">Upload</button>
-      <button class="tab" data-tab="djset">DJ Set</button>
-      <button class="tab" data-tab="playlists">Playlists</button>
+      <button class="tab active" data-tab="discover">DISCOVER</button>
+      <button class="tab" data-tab="library">LIBRARY</button>
+      <button class="tab" data-tab="upload">UPLOAD</button>
+      <button class="tab" data-tab="djset">DJ SET</button>
+      <button class="tab" data-tab="playlists">PLAYLISTS</button>
     </nav>
-    <div class="header-links">
-      <span class="data-badge" title="200 songs with real original synthesized audio: 100 modern originals + 100 public-domain classics. BPM, key and energy are measured from the generated waveforms.">200 songs with audio</span>
-      <a class="docs-link" href="/docs" target="_blank" rel="noopener" title="Interactive Swagger UI with all API endpoints">API Docs ↗</a>
+    <div class="header-controls">
+      <button class="btn-vinyl" id="btnVinylMode" title="Toggle Vinyl Mode">VINYL</button>
+      <button class="btn-audio" id="btnInitAudio" title="Initialize Web Audio API">ACTIVATE AUDIO</button>
     </div>
   </header>
 
-  <main>
-    <!-- Discover -->
-    <section id="tab-discover" class="panel active">
-      <div class="grid two-col">
+  <main class="rave-layout">
+    <!-- Left: Discovery & existing features -->
+    <div class="left-column">
+      <section id="tab-discover" class="panel active">
+        <div class="section-heading">
+          <h2>Seed &amp; Intent</h2>
+          <input id="seed-search" type="search" placeholder="Filter by title, artist, genre…" autocomplete="off" />
+        </div>
         <div class="card">
-          <h2>Seed &amp; intent</h2>
           <label class="field">
-            <span>Find a seed song</span>
-            <input id="seed-search" type="search" placeholder="Filter by title, artist or genre…" autocomplete="off" />
-          </label>
-          <label class="field">
-            <span>Seed song</span>
+            <span>Seed Song</span>
             <select id="seed-select"></select>
           </label>
           <label class="field">
-            <span>Playlist scope</span>
+            <span>Playlist Scope</span>
             <select id="playlist-scope">
               <option value="">All songs</option>
             </select>
           </label>
-          <p class="hint" id="playlist-scope-hint" hidden>Recommendations will stay inside the selected playlist only.</p>
+          <p class="hint" id="playlist-scope-hint" hidden>Recommendations stay inside the selected playlist.</p>
           <div class="field-row">
             <label class="field">
               <span>Tempo</span>
@@ -80,15 +83,6 @@
               </select>
             </label>
             <label class="field">
-              <span>Transition</span>
-              <select id="pref-transition">
-                <option value="any">Any</option>
-                <option value="smooth">Smooth blend</option>
-              </select>
-            </label>
-          </div>
-          <div class="field-row">
-            <label class="field">
               <span>Discovery</span>
               <select id="pref-discovery">
                 <option value="any">Balanced</option>
@@ -107,217 +101,253 @@
               </select>
             </label>
           </div>
-          <button id="recommend-btn" class="primary" type="button">Get recommendations</button>
-          <p class="hint">Catalog BPM, key and energy are measured from original synthesized audio (100 modern originals + 100 public-domain classics). Uploaded songs use user-provided metadata. The AI DJ panel below measures the actual waveforms.</p>
+          <button id="recommend-btn" class="primary" type="button">Get Recommendations</button>
+          <p class="hint">Catalog BPM, key and energy are measured from original synthesized audio. Uploaded songs use user-provided metadata.</p>
         </div>
 
         <div class="card" id="seed-card">
-          <h2>Seed details</h2>
-          <div id="seed-detail" class="muted">Select a song to see its features.</div>
+          <h3>Seed Details</h3>
+          <div id="seed-detail" class="muted">Select a song to see its measured features.</div>
         </div>
-      </div>
 
-      <div id="results-heading" class="section-heading" hidden></div>
-      <div id="results" class="results"></div>
+        <div id="results-heading" class="section-heading" hidden>
+          <h2 id="resultsTitle">Recommendations</h2>
+        </div>
+        <div id="results" class="results"></div>
 
-      <div class="card transition-card" id="transition-card">
-        <div class="transition-head">
-          <div>
-            <h2>AI DJ Transition</h2>
-            <p class="hint">Real audio analysis (Librosa/SoundFile/SciPy) measures BPM, beat grid, key, energy, spectral and vocal-activity estimates on every song's cached WAV audio. Mixing decisions use a feedback-trained model with an explicit rule-based fallback.</p>
+        <div class="card transition-card" id="transition-card">
+          <div class="transition-head">
+            <div>
+              <h2>AI DJ Transition</h2>
+              <p class="hint">Real audio analysis (Librosa/SoundFile/SciPy) measures BPM, beat grid, key, energy, spectral and vocal-activity estimates. Mixing decisions use a feedback-trained model with an explicit rule-based fallback.</p>
+            </div>
+            <span class="chip synth" id="dj-source-badge">Analysis pending</span>
           </div>
-          <span class="chip synth" id="dj-source-badge">analysis pending</span>
-        </div>
-        <div class="field-row">
-          <label class="field">
-            <span>From (current song)</span>
-            <select id="transition-from"></select>
-          </label>
-          <label class="field">
-            <span>To (next song)</span>
-            <select id="transition-to"></select>
-          </label>
-        </div>
-        <div id="dj-analysis" class="dj-analysis muted">Select two songs to inspect their measured audio features.</div>
-        <div class="transition-actions">
-          <button id="transition-btn" class="primary" type="button">Generate transition audio</button>
-          <button id="dj-train-btn" class="ghost" type="button">Train ML model</button>
-          <span id="transition-status" class="hint"></span>
-        </div>
-        <div id="dj-model-status" class="hint"></div>
-        <div id="transition-result" class="transition-result muted">Pick two songs to render a transition.</div>
-      </div>
-    </section>
-
-    <!-- Library -->
-    <section id="tab-library" class="panel">
-      <div class="section-heading">
-        <h2>Library</h2>
-        <input id="library-search" type="search" placeholder="Search title, artist, genre…" autocomplete="off" />
-      </div>
-      <p class="hint">Click any song to use it as a discovery seed.</p>
-      <div id="library-grid" class="song-grid"></div>
-    </section>
-
-    <!-- Upload -->
-    <section id="tab-upload" class="panel">
-      <div class="grid two-col">
-        <form id="upload-form" class="card" autocomplete="off">
-          <h2>Upload a song</h2>
-          <p class="hint">These fields become graph edges. <strong>Singer</strong> and <strong>genre</strong> are required.</p>
-
-          <label class="field">
-            <span>Title *</span>
-            <input name="title" required maxlength="200" placeholder="e.g. Night Signal" />
-          </label>
-          <label class="field">
-            <span>Singer / artist *</span>
-            <input name="singer" required maxlength="120" placeholder="e.g. Mira Vale" />
-          </label>
-          <label class="field">
-            <span>Genre * <em>(comma-separated)</em></span>
-            <input name="genres" required placeholder="synthpop, dream pop" />
-          </label>
-          <label class="field">
-            <span>Collaboration with <em>(optional)</em></span>
-            <input name="collaborations" placeholder="Iris Bloom, Orion Grey" />
-          </label>
-          <label class="field">
-            <span>Production team <em>(optional)</em></span>
-            <input name="production_team" placeholder="Kai Sato, Nia Brooks" />
-          </label>
-
-          <label class="field">
-            <span>Audio file <em>(optional — mp3, wav, m4a, ogg, flac)</em></span>
-            <input name="audio" id="upload-audio" type="file"
-                   accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm" />
-          </label>
-          <p class="hint">
-            The file is stored locally in <code>user_data/audio</code> and played back by your
-            browser, replacing that song's generated catalog audio. Recommendation ranking uses
-            the description and numbers you type here; the <strong>DJ Mix</strong> tab measures
-            the audio on demand with Librosa.
-          </p>
-
-          <details class="optional">
-            <summary>Audio details <em>(optional — neutral defaults if blank)</em></summary>
-            <div class="field-row">
-              <label class="field"><span>BPM</span><input name="bpm" type="number" min="20" max="300" step="1" placeholder="110" /></label>
-              <label class="field"><span>Energy (0–1)</span><input name="energy" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Danceability</span><input name="danceability" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
-              <label class="field"><span>Valence</span><input name="valence" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Acousticness</span><input name="acousticness" type="number" min="0" max="1" step="0.01" placeholder="0.20" /></label>
-              <label class="field"><span>Instrumentalness</span><input name="instrumentalness" type="number" min="0" max="1" step="0.01" placeholder="0.05" /></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Key (Camelot)</span><input name="key" placeholder="11A" maxlength="3" /></label>
-              <label class="field"><span>Duration (sec)</span><input name="duration_sec" type="number" min="10" max="3600" placeholder="210" /></label>
-            </div>
-            <label class="field"><span>Instruments</span><input name="instruments" placeholder="synth pad, drum machine" /></label>
-            <label class="field"><span>Album <em>(optional)</em></span><input name="album" placeholder="Defaults to a single" /></label>
-          </details>
-
-          <label class="field">
-            <span>Add to playlist <em>(optional)</em></span>
-            <select name="playlist_id" id="upload-playlist">
-              <option value="">— none —</option>
-            </select>
-          </label>
-
-          <button class="primary" type="submit">Upload song</button>
-          <p class="hint">Uploaded recommendation numbers are stored as provided (or neutral defaults) and are not overwritten by audio analysis.</p>
-        </form>
-
-        <div class="card">
-          <h2>Why these fields?</h2>
-          <ul class="why-list">
-            <li><strong>Singer</strong> creates the artist edge: same-artist and collaborator discovery.</li>
-            <li><strong>Genre</strong> creates a genre edge: style matches across artists.</li>
-            <li><strong>Collaboration</strong> creates an artist ↔ artist bridge between catalogs.</li>
-            <li><strong>Production team</strong> creates a producer edge: a shared sonic signature.</li>
-          </ul>
-          <p class="hint">Album and label are handled automatically (a “Single” album and the “User Uploads” label), so the four discovery signals above are all you need.</p>
-          <div id="upload-result"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Playlists -->
-    <section id="tab-playlists" class="panel">
-      <div class="grid two-col">
-        <form id="playlist-form" class="card" autocomplete="off">
-          <h2>Create playlist</h2>
-          <label class="field">
-            <span>Name *</span>
-            <input name="name" required maxlength="100" placeholder="e.g. Late night drive" />
-          </label>
-          <button class="primary" type="submit">Create playlist</button>
-        </form>
-
-        <div class="card">
-          <h2>Add a song to a playlist</h2>
-          <label class="field">
-            <span>Playlist</span>
-            <select id="add-playlist-select"></select>
-          </label>
-          <label class="field">
-            <span>Song</span>
-            <select id="add-song-select"></select>
-          </label>
-          <button id="add-song-btn" class="primary" type="button">Add to playlist</button>
-        </div>
-      </div>
-
-      <div id="playlist-list" class="playlist-list"></div>
-    </section>
-
-    <!-- DJ Set -->
-    <section id="tab-djset" class="panel">
-      <div class="grid two-col">
-        <form id="djset-form" class="card" autocomplete="off">
-          <h2>DJ Set Upload</h2>
-          <p class="hint">Upload many audio files at once, a ZIP archive, or one long recorded mix. Each track becomes a playable song you can analyze and mix in the DJ Mix tab.</p>
-
-          <label class="field">
-            <span>Audio files <em>(mp3, wav, flac, ogg, … or one .zip)</em></span>
-            <input id="djset-files" type="file" multiple
-                   accept="audio/*,.zip,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm" />
-          </label>
-          <label class="field">
-            <span>Filename <em>(for a single file or ZIP)</em></span>
-            <input id="djset-filename" type="text" placeholder="set.zip" />
-            <p class="hint">When several files are selected they are uploaded one at a time using each file's own name.</p>
-          </label>
-          <label class="field">
-            <input type="checkbox" id="djset-analyze" />
-            <span>Analyze tracks after upload (BPM, key, energy)</span>
-          </label>
-          <p class="hint">Files are streamed to <code>user_data/audio/</code> and never leave your machine. Large mixes stream to disk instead of being held in memory.</p>
-
-          <button id="djset-upload-btn" class="primary" type="button">Upload DJ Set</button>
-          <div id="djset-progress" class="progress" hidden>
-            <div class="progress-bar"></div>
-            <span id="djset-progress-text">Uploading…</span>
+          <div class="field-row">
+            <label class="field">
+              <span>From (Current Track)</span>
+              <select id="transition-from"></select>
+            </label>
+            <label class="field">
+              <span>To (Next Track)</span>
+              <select id="transition-to"></select>
+            </label>
           </div>
-          <div id="djset-result"></div>
-        </form>
+          <div id="dj-analysis" class="dj-analysis muted">Select two songs to inspect their measured audio features.</div>
+          <div class="transition-actions">
+            <button id="transition-btn" class="primary" type="button">Render Transition Audio</button>
+            <button id="dj-train-btn" class="ghost" type="button">Train ML Model</button>
+            <span id="transition-status" class="hint"></span>
+          </div>
+          <div id="dj-model-status" class="hint"></div>
+          <div id="transition-result" class="transition-result muted">Pick two songs to render a transition.</div>
+        </div>
+      </section>
 
-        <div class="card">
-          <h2>How it works</h2>
-          <ul class="why-list">
-            <li><strong>Many files at once:</strong> pick several audio files; each is uploaded and turned into a catalog song.</li>
-            <li><strong>ZIP archive:</strong> upload a single <code>.zip</code>; every audio file inside becomes a track.</li>
-            <li><strong>Long mix:</strong> a single recorded mix uploads as one track and can be sliced into transitions in DJ Mix.</li>
-            <li><strong>Analysis:</strong> optionally measure BPM, key and energy on each track so they appear in DJ Mix.</li>
-          </ul>
-          <div id="djset-examples"></div>
+      <!-- Library -->
+      <section id="tab-library" class="panel">
+        <div class="section-heading">
+          <h2>Library</h2>
+          <input id="library-search" type="search" placeholder="Search title, artist, genre…" autocomplete="off" />
+        </div>
+        <p class="hint">Click any song to use it as a discovery seed or load it into the player.</p>
+        <div id="library-grid" class="song-grid"></div>
+      </section>
+
+      <!-- Upload -->
+      <section id="tab-upload" class="panel">
+        <div class="grid two-col">
+          <form id="upload-form" class="card" autocomplete="off">
+            <h2>Upload a Song</h2>
+            <p class="hint">Singer and genre are required — these become graph edges for discovery.</p>
+            <label class="field"><span>Title *</span><input name="title" required maxlength="200" placeholder="e.g. Night Signal" /></label>
+            <label class="field"><span>Singer / Artist *</span><input name="singer" required maxlength="120" placeholder="e.g. Mira Vale" /></label>
+            <label class="field"><span>Genre * <em>(comma-separated)</em></span><input name="genres" required placeholder="synthpop, dream pop" /></label>
+            <label class="field"><span>Collaboration <em>(optional)</em></span><input name="collaborations" placeholder="Iris Bloom, Orion Grey" /></label>
+            <label class="field"><span>Production Team <em>(optional)</em></span><input name="production_team" placeholder="Kai Sato, Nia Brooks" /></label>
+            <label class="field"><span>Audio File <em>(optional — mp3, wav, m4a, ogg, flac)</em></span><input name="audio" id="upload-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm" /></label>
+            <details class="optional">
+              <summary>Audio Details <em>(optional — neutral defaults if blank)</em></summary>
+              <div class="field-row">
+                <label class="field"><span>BPM</span><input name="bpm" type="number" min="20" max="300" step="1" placeholder="110" /></label>
+                <label class="field"><span>Energy (0–1)</span><input name="energy" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>Danceability</span><input name="danceability" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
+                <label class="field"><span>Valence</span><input name="valence" type="number" min="0" max="1" step="0.01" placeholder="0.50" /></label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>Acousticness</span><input name="acousticness" type="number" min="0" max="1" step="0.01" placeholder="0.20" /></label>
+                <label class="field"><span>Instrumentalness</span><input name="instrumentalness" type="number" min="0" max="1" step="0.01" placeholder="0.05" /></label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>Key (Camelot)</span><input name="key" placeholder="11A" maxlength="3" /></label>
+                <label class="field"><span>Duration (sec)</span><input name="duration_sec" type="number" min="10" max="3600" placeholder="210" /></label>
+              </div>
+              <label class="field"><span>Instruments</span><input name="instruments" placeholder="synth pad, drum machine" /></label>
+              <label class="field"><span>Album <em>(optional)</em></span><input name="album" placeholder="Defaults to a single" /></label>
+            </details>
+            <label class="field"><span>Add to Playlist <em>(optional)</em></span><select name="playlist_id" id="upload-playlist"><option value="">— none —</option></select></label>
+            <button class="primary" type="submit">Upload Song</button>
+            <p class="hint">The file is stored locally in <code>user_data/audio</code> and played back by your browser.</p>
+          </form>
+          <div class="card">
+            <h2>Why These Fields?</h2>
+            <ul class="why-list">
+              <li><strong>Singer</strong> creates the artist edge: same-artist and collaborator discovery.</li>
+              <li><strong>Genre</strong> creates a genre edge: style matches across artists.</li>
+              <li><strong>Collaboration</strong> creates an artist ↔ artist bridge between catalogs.</li>
+              <li><strong>Production team</strong> creates a producer edge: shared sonic signature.</li>
+            </ul>
+            <p class="hint">Album and label are handled automatically.</p>
+            <div id="upload-result"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DJ Set -->
+      <section id="tab-djset" class="panel">
+        <div class="grid two-col">
+          <form id="djset-form" class="card" autocomplete="off">
+            <h2>DJ Set Upload</h2>
+            <p class="hint">Upload many audio files at once, a ZIP archive, or one long recorded mix.</p>
+            <label class="field"><span>Audio Files <em>(mp3, wav, flac, ogg, … or one .zip)</em></span><input id="djset-files" type="file" multiple accept="audio/*,.zip,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm" /></label>
+            <label class="field"><span>Filename <em>(for single file or ZIP)</em></span><input id="djset-filename" type="text" placeholder="set.zip" /></label>
+            <label class="field"><input type="checkbox" id="djset-analyze" /><span>Analyze tracks after upload (BPM, key, energy)</span></label>
+            <button id="djset-upload-btn" class="primary" type="button">Upload DJ Set</button>
+            <div id="djset-progress" class="progress" hidden>
+              <div class="progress-bar"></div>
+              <span id="djset-progress-text">Uploading…</span>
+            </div>
+            <div id="djset-result"></div>
+          </form>
+          <div class="card">
+            <h2>How It Works</h2>
+            <ul class="why-list">
+              <li><strong>Many files at once:</strong> pick several audio files; each becomes a catalog song.</li>
+              <li><strong>ZIP archive:</strong> upload one .zip; every audio file inside becomes a track.</li>
+              <li><strong>Analysis:</strong> optionally measure BPM, key and energy on each track.</li>
+            </ul>
+            <div id="djset-examples"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Playlists -->
+      <section id="tab-playlists" class="panel">
+        <div class="grid two-col">
+          <form id="playlist-form" class="card" autocomplete="off">
+            <h2>Create Playlist</h2>
+            <label class="field"><span>Name *</span><input name="name" required maxlength="100" placeholder="e.g. Late night drive" /></label>
+            <button class="primary" type="submit">Create Playlist</button>
+          </form>
+          <div class="card">
+            <h2>Add a Song to a Playlist</h2>
+            <label class="field"><span>Playlist</span><select id="add-playlist-select"></select></label>
+            <label class="field"><span>Song</span><select id="add-song-select"></select></label>
+            <button id="add-song-btn" class="primary" type="button">Add to Playlist</button>
+          </div>
+        </div>
+        <div id="playlist-list" class="playlist-list"></div>
+      </section>
+    </div>
+
+    <!-- Right: DJOID RAVE PLAYER -->
+    <aside class="player-column">
+      <div class="player-card">
+        <div class="player-header">
+          <h2>Player</h2>
+          <span class="player-status" id="playerStatus">Inactive</span>
+        </div>
+
+        <!-- Track Info Panel -->
+        <div class="track-info" id="trackInfo">
+          <span class="track-label">Now Playing</span>
+          <h2 class="track-title" id="trackTitle">—</h2>
+          <p class="track-artist" id="trackArtist">Select a track to begin</p>
+          <div class="track-specs">
+            <span class="spec">BPM <span id="trackBpm">—</span></span>
+            <span class="spec">Genre <span id="trackGenre">—</span></span>
+            <span class="spec">Energy <span id="trackEnergy">—</span></span>
+          </div>
+        </div>
+
+        <!-- Sonic Core Visualizer -->
+        <div class="sonic-core" id="sonicCore">
+          <canvas id="visualizerCanvas"></canvas>
+          <div class="core-glow"></div>
+        </div>
+
+        <!-- Waveform -->
+        <div class="waveform-section" id="waveformSection">
+          <canvas id="waveformCanvas"></canvas>
+          <div class="waveform-overlay" id="waveformOverlay"></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="control-strip">
+          <button class="ctrl-btn" id="btnPrev" title="Previous">⏮</button>
+          <button class="ctrl-btn play-pause" id="btnPlay" title="Play/Pause">▶</button>
+          <button class="ctrl-btn" id="btnNext" title="Next">⏭</button>
+          <button class="ctrl-btn" id="btnShuffle" title="Shuffle">SHUF</button>
+          <button class="ctrl-btn" id="btnRepeat" title="Repeat">RPT</button>
+          <label class="field" style="margin:0; flex:1; min-width:120px;">
+            <span style="font-size:0.62rem; text-transform:uppercase; letter-spacing:0.14em; color:var(--muted-grey); font-weight:700;">Volume</span>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.8" class="thin" style="margin-top:0.25rem;" />
+          </label>
+        </div>
+
+        <!-- Vinyl Mode -->
+        <div class="vinyl-mode" id="vinylMode" hidden>
+          <div class="vinyl-stage">
+            <div class="vinyl-disc" id="vinylDisc">
+              <div class="vinyl-label">DJOID</div>
+              <div class="vinyl-needle" id="vinylNeedle"></div>
+            </div>
+          </div>
+          <div class="vinyl-controls">
+            <button class="vinyl-btn" id="btnScratch" title="Scratch Mode">SCRATCH</button>
+            <div class="scratch-pad" id="scratchPad"></div>
+          </div>
+        </div>
+
+        <!-- EQ Controls -->
+        <div class="eq-section">
+          <div class="eq-band">
+            <span>Bass</span>
+            <input type="range" id="eqBass" min="-24" max="24" value="0" />
+          </div>
+          <div class="eq-band">
+            <span>Mid</span>
+            <input type="range" id="eqMid" min="-24" max="24" value="0" />
+          </div>
+          <div class="eq-band">
+            <span>Treble</span>
+            <input type="range" id="eqTreble" min="-24" max="24" value="0" />
+          </div>
+        </div>
+
+        <!-- Crossfader -->
+        <div class="crossfader-section">
+          <div class="xfade-row">
+            <span class="xfade-label">TRACK A</span>
+            <input type="range" id="crossfader" min="0" max="100" value="50" />
+            <span class="xfade-label">TRACK B</span>
+          </div>
+        </div>
+
+        <!-- Energy Reactor -->
+        <div class="energy-reactor">
+          <div class="reactor-header">
+            <span class="reactor-label">Energy Reactor</span>
+            <span class="reactor-value" id="reactorValue">0.0</span>
+          </div>
+          <div class="reactor-track">
+            <div class="reactor-bar" id="reactorBar"></div>
+          </div>
         </div>
       </div>
-    </section>
+    </aside>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

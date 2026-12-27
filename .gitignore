@@ -12,6 +12,7 @@ htmlcov/
 *.log
 build/
 dist/
+run.exe
 user_data/
 data/user_library.json
 # FMA dataset audio (large, not part of the repo) and its working copy.
