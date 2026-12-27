@@ -211,6 +211,7 @@
       if (!state.audioReady) {
         audioEngine.init().then(() => {
           state.audioReady = true;
+          visualizer.start();
           const btn = $("#btnInitAudio"); if (btn) { btn.classList.add("active"); btn.textContent = "AUDIO LIVE"; }
           if (state.bufferA) play(); else toast("Initialize audio done — now load a track and press Play");
         }).catch(e => toast(`Audio init failed: ${e.message}`, true));
@@ -250,7 +251,7 @@
 
     async function loadAndPlay(songId) {
       if (!state.audioReady) {
-        try { await audioEngine.init(); state.audioReady = true; const btn = $("#btnInitAudio"); if (btn) { btn.classList.add("active"); btn.textContent = "AUDIO LIVE"; } }
+        try { await audioEngine.init(); state.audioReady = true; visualizer.start(); const btn = $("#btnInitAudio"); if (btn) { btn.classList.add("active"); btn.textContent = "AUDIO LIVE"; } }
         catch (e) { toast(`Audio init failed: ${e.message}`, true); return; }
       }
       try {
@@ -280,7 +281,6 @@
       if (!state.isPlaying) return;
       state.animationFrame = requestAnimationFrame(loop);
       updateUI();
-      visualizer.draw();
     }
 
     return { init, updateVolume, updateCrossfader, loadTrack, play, pause, togglePlay, stop,
@@ -292,10 +292,11 @@
 
   // ------------------------------------------------------------------
   // Visualizer — Sonic Core (real audio data from AnalyserNode)
+  // Runs its own animation loop whenever audio context is initialized
   // ------------------------------------------------------------------
   const visualizer = (() => {
     const canvas = $("#visualizerCanvas");
-    if (!canvas) return { draw() {}, start() {}, stop() {} };
+    if (!canvas) return { start() {}, stop() {} };
     const ctx = canvas.getContext("2d", { alpha: false });
     let w = 0, h = 0;
 
@@ -310,51 +311,58 @@
     resize();
 
     const analyser = audioEngine.getAnalyser();
-    if (!analyser) return { draw() {}, start() {}, stop() {} };
-    const freqData = new Uint8Array(analyser.frequencyBinCount);
-    const timeData = new Uint8Array(analyser.frequencyBinCount);
+    let freqData = null, timeData = null;
+    if (analyser) {
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      timeData = new Uint8Array(analyser.frequencyBinCount);
+    }
 
     function draw() {
-      if (!state.visualizerEnabled || !state.analyser) {
+      if (!state.visualizerEnabled) {
         state.animationFrame = requestAnimationFrame(draw);
         return;
       }
-      analyser.getByteFrequencyData(freqData);
-      analyser.getByteTimeDomainData(timeData);
       ctx.clearRect(0, 0, w, h);
 
       const cx = w / 2, cy = h / 2;
       const radius = Math.min(w, h) * 0.3;
+      let avgEnergy = 0;
 
-      let bassSum = 0;
-      for (let i = 0; i < 30; i++) bassSum += freqData[i];
-      const beatEnergy = bassSum / 30 / 255;
-      state.energyHistory.push(beatEnergy);
-      if (state.energyHistory.length > 10) state.energyHistory.shift();
-      const avgEnergy = state.energyHistory.reduce((a, b) => a + b, 0) / state.energyHistory.length;
-      state.beatEnergy = avgEnergy;
+      if (state.analyser && freqData && timeData) {
+        state.analyser.getByteFrequencyData(freqData);
+        state.analyser.getByteTimeDomainData(timeData);
 
-      // Beat-reactive background
-      const raveBg = $("#raveBg");
-      if (raveBg) {
-        const int = 0.05 + avgEnergy * 0.3;
-        raveBg.style.background = `radial-gradient(circle at 20% 30%, rgba(183,255,53,${0.1 + int}), transparent 40%), radial-gradient(circle at 80% 70%, rgba(0,243,255,${0.04 + int * 0.6}), transparent 40%), radial-gradient(circle at 50% 50%, rgba(255,49,49,${0.03 + int * 0.8}), transparent 50%)`;
-        if (avgEnergy > 0.4) raveBg.classList.add("beat-active");
-        else raveBg.classList.remove("beat-active");
+        let bassSum = 0;
+        for (let i = 0; i < 30; i++) bassSum += freqData[i];
+        const beatEnergy = bassSum / 30 / 255;
+        state.energyHistory.push(beatEnergy);
+        if (state.energyHistory.length > 10) state.energyHistory.shift();
+        avgEnergy = state.energyHistory.reduce((a, b) => a + b, 0) / state.energyHistory.length;
+        state.beatEnergy = avgEnergy;
+
+        // Beat-reactive background
+        const raveBg = $("#raveBg");
+        if (raveBg) {
+          const int = 0.05 + avgEnergy * 0.3;
+          raveBg.style.background = `radial-gradient(circle at 20% 30%, rgba(183,255,53,${0.1 + int}), transparent 40%), radial-gradient(circle at 80% 70%, rgba(0,243,255,${0.04 + int * 0.6}), transparent 40%), radial-gradient(circle at 50% 50%, rgba(255,49,49,${0.03 + int * 0.8}), transparent 50%)`;
+          if (avgEnergy > 0.4) raveBg.classList.add("beat-active");
+          else raveBg.classList.remove("beat-active");
+        }
+
+        // Energy Reactor
+        const rb = $("#reactorBar"), rv = $("#reactorValue");
+        if (rb) rb.style.width = `${Math.round(avgEnergy * 100)}%`;
+        if (rv) rv.textContent = avgEnergy.toFixed(2);
       }
 
-      // Energy Reactor
-      const rb = $("#reactorBar"), rv = $("#reactorValue");
-      if (rb) rb.style.width = `${Math.round(avgEnergy * 100)}%`;
-      if (rv) rv.textContent = avgEnergy.toFixed(2);
-
+      // Draw Sonic Core — always renders, reacts to audio when available
       const barCount = 64, step = (Math.PI * 2) / barCount;
       const maxRadius = radius * (0.5 + avgEnergy * 0.5);
       ctx.lineWidth = 2; ctx.lineCap = "round";
       ctx.beginPath();
       for (let i = 0; i < barCount; i++) {
-        const fv = freqData[Math.floor((i / barCount) * freqData.length)] / 255;
-        const tv = (timeData[i] / 255 - 0.5) * 2;
+        const fv = freqData ? freqData[Math.floor((i / barCount) * freqData.length)] / 255 : 0.3;
+        const tv = timeData ? (timeData[i] / 255 - 0.5) * 2 : 0;
         const r = radius + fv * maxRadius * 0.6 + tv * radius * 0.15;
         const a = i * step - Math.PI / 2;
         const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
@@ -380,7 +388,7 @@
 
     function start() { cancelAnimationFrame(state.animationFrame); state.animationFrame = requestAnimationFrame(draw); }
     function stop() { cancelAnimationFrame(state.animationFrame); }
-    return { draw, start, stop };
+    return { start, stop };
   })();
 
   // ------------------------------------------------------------------
