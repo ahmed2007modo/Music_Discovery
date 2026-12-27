@@ -265,6 +265,7 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
                 "upload_song": "POST /api/v1/songs",
                 "song_detail": "/api/v1/songs/{song_id}",
                 "song_audio": "PUT/GET/DELETE /api/v1/songs/{song_id}/audio",
+                "delete_song": "DELETE /api/v1/songs/{song_id}",
                 "recommendations": "/api/v1/recommendations",
                 "playlists": "/api/v1/playlists",
                 "playlist_detail": "GET /api/v1/playlists/{playlist_id}",
@@ -484,6 +485,25 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
             library.catalog.songs[song_id],
             library.audio_song_ids,
         )
+
+    @app.delete(
+        "/api/v1/songs/{song_id}",
+        tags=["Songs"],
+        summary="Delete a song and all of its associated data",
+        description=(
+            "Removes the song from the catalog, the recommendation graph, all "
+            "playlists, its locally stored audio file, its cached audio analysis, "
+            "and any transition feedback that references it. Returns a confirmation "
+            "object with the deleted song's id and title."
+        ),
+        response_model=dict[str, object],
+    )
+    def delete_song(song_id: str, request: Request) -> dict[str, object]:
+        library: MusicLibrary = request.app.state.library
+        try:
+            return library.delete_song(song_id)
+        except NotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     # ------------------------------------------------------------------
     # DJ Set bulk upload

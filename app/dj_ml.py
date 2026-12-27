@@ -251,6 +251,34 @@ class MixFeedbackStore:
             ).fetchone()
             return dict(row) if row else None
 
+    def remove_transitions_for_song(self, song_id: str) -> int:
+        """Delete all transitions (and their feedback) that reference ``song_id``
+        as either the source or target track. Returns the number of transitions
+        removed.
+        """
+        with self._lock, self._connect() as conn:
+            transition_rows = conn.execute(
+                """
+                SELECT transition_id FROM transitions
+                WHERE from_song_id = ? OR to_song_id = ?
+                """,
+                (song_id, song_id),
+            ).fetchall()
+            transition_ids = [row["transition_id"] for row in transition_rows]
+            for transition_id in transition_ids:
+                conn.execute(
+                    "DELETE FROM feedback WHERE transition_id = ?",
+                    (transition_id,),
+                )
+            conn.execute(
+                """
+                DELETE FROM transitions
+                WHERE from_song_id = ? OR to_song_id = ?
+                """,
+                (song_id, song_id),
+            )
+            return len(transition_ids)
+
     def training_rows(self) -> tuple[list[dict], int]:
         """Return validated labeled examples and the count of rejected rows."""
         expected = feature_names()

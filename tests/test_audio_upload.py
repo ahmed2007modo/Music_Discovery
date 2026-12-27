@@ -191,3 +191,95 @@ def test_web_ui_offers_an_audio_file_picker(client):
     script = client.get("/static/app.js").text
     assert "/audio?" in script
     assert "mini-player" in script
+
+
+def delete_song(client, song_id):
+    return client.delete(f"/api/v1/songs/{song_id}")
+
+
+def test_delete_song_without_audio(client, app_settings):
+    """Deleting a song that has no uploaded audio file."""
+    song = upload_song(client)
+    song_id = song["song_id"]
+
+    response = delete_song(client, song_id)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["deleted"] is True
+    assert body["song_id"] == song_id
+    assert body["title"] == song["title"]
+
+    # Song should no longer appear in listings.
+    listing = client.get("/api/v1/songs").json()
+    assert all(item["song_id"] != song_id for item in listing)
+
+    # Detail endpoint should 404.
+    assert client.get(f"/api/v1/songs/{song_id}").status_code == 404
+
+    # Audio endpoint should 404.
+    assert client.get(f"/api/v1/songs/{song_id}/audio").status_code == 404
+
+
+def test_delete_song_with_audio(client, app_settings):
+    """Deleting a song that has an uploaded audio file."""
+    song = upload_song(client)
+    song_id = song["song_id"]
+
+    put_response = client.put(
+        f"/api/v1/songs/{song_id}/audio",
+        params={"filename": "track.mp3"},
+        files={"file": ("track.mp3", b"ID3-fake-mp3-bytes", "audio/mpeg")},
+    )
+    assert put_response.status_code == 200
+
+    # Confirm the audio file exists on disk.
+    audio_path = app_settings.audio_dir / f"{song_id}.mp3"
+    assert audio_path.exists()
+
+    response = delete_song(client, song_id)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["deleted"] is True
+    assert body["song_id"] == song_id
+
+    # Audio file should be gone from disk.
+    assert not audio_path.exists()
+
+    # Song should no longer appear in listings.
+    listing = client.get("/api/v1/songs").json()
+    assert all(item["song_id"] != song_id for item in listing)
+
+
+def test_delete_song_removes_from_playlists(client, app_settings):
+    """Deleting a song removes it from any playlists it belongs to."""
+    song = upload_song(client)
+    song_id = song["song_id"]
+
+    # Create a playlist and add the song to it.
+    playlist = client.post("/api/v1/playlists", json={"name": "Test Playlist"})
+    assert playlist.status_code == 201
+    playlist_id = playlist.json()["playlist_id"]
+
+    add_response = client.post(
+        f"/api/v1/playlists/{playlist_id}/songs",
+        json={"song_id": song_id},
+    )
+    assert add_response.status_code == 200
+
+    # Confirm the song is in the playlist.
+    playlist_detail = client.get(f"/api/v1/playlists/{playlist_id}").json()
+    assert song_id in playlist_detail["song_ids"]
+
+    # Delete the song.
+    response = delete_song(client, song_id)
+    assert response.status_code == 200
+
+    # The song should no longer be in the playlist.
+    playlist_detail = client.get(f"/api/v1/playlists/{playlist_id}").json()
+    assert song_id not in playlist_detail["song_ids"]
+
+
+def test_delete_nonexistent_song_returns_404(client):
+    response = delete_song(client, "s999")
+    assert response.status_code == 404
+    assert "Unknown song" in response.json()["detail"]

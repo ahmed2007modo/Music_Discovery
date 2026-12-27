@@ -259,23 +259,71 @@ class MusicLibrary:
             self.counters[key] = max(self.counters.get(key, 0), highest)
 
     def _save(self) -> None:
+        user_songs = [
+            song for song in self.catalog.songs.values() if song.source == "user"
+        ]
+        user_artists = {
+            entity_id: artist
+            for entity_id, artist in self.catalog.artists.items()
+            if entity_id.startswith(ENTITY_PREFIXES["artists"])
+        }
+        user_albums = {
+            entity_id: album
+            for entity_id, album in self.catalog.albums.items()
+            if entity_id.startswith(ENTITY_PREFIXES["albums"])
+        }
+        retained_entity_ids = {
+            "artists": (
+                set(user_artists)
+                | {song.artist_id for song in user_songs}
+                | {album.artist_id for album in user_albums.values()}
+                | {
+                    collaborator_id
+                    for artist in user_artists.values()
+                    for collaborator_id in artist.collaborator_ids
+                }
+            ),
+            "albums": set(user_albums)
+            | {song.album_id for song in user_songs},
+            "genres": {
+                entity_id
+                for entity_id in self.catalog.genres
+                if entity_id.startswith(ENTITY_PREFIXES["genres"])
+            }
+            | {genre_id for song in user_songs for genre_id in song.genre_ids},
+            "producers": {
+                entity_id
+                for entity_id in self.catalog.producers
+                if entity_id.startswith(ENTITY_PREFIXES["producers"])
+            }
+            | {
+                producer_id
+                for song in user_songs
+                for producer_id in song.producer_ids
+            },
+            "labels": {
+                entity_id
+                for entity_id in self.catalog.labels
+                if entity_id.startswith(ENTITY_PREFIXES["labels"])
+            }
+            | {song.label_id for song in user_songs}
+            | {artist.label_id for artist in user_artists.values()},
+        }
         payload: dict = {
             "version": 1,
             "counters": self.counters,
             "songs": [
-                json.loads(song.model_dump_json())
-                for song in self.catalog.songs.values()
-                if song.source == "user"
+                json.loads(song.model_dump_json()) for song in user_songs
             ],
             "playlists": [
                 asdict(playlist) for playlist in self.playlists.values()
             ],
         }
-        for kind, prefix in ENTITY_PREFIXES.items():
+        for kind in ENTITY_PREFIXES:
             payload[kind] = {
                 entity_id: json.loads(entity.model_dump_json())
                 for entity_id, entity in getattr(self.catalog, kind).items()
-                if entity_id.startswith(prefix)
+                if entity_id in retained_entity_ids[kind]
             }
 
         path = self.settings.user_library_path
@@ -654,6 +702,57 @@ class MusicLibrary:
                     path.unlink()
                 except OSError:
                     pass
+
+    def delete_song(self, song_id: str) -> dict:
+        """Delete a song and all of its associated data.
+
+        Removes the song from the catalog, the recommendation graph, all
+        playlists, its locally stored audio file, its cached audio analysis,
+        and any transition feedback that references it. Returns a confirmation
+        dict with the deleted song's id and title.
+        """
+        with self._lock:
+            if song_id not in self.catalog.songs:
+                raise NotFoundError(f"Unknown song {song_id!r}")
+
+            song = self.catalog.songs[song_id]
+
+            # Delete locally stored audio file if one exists.
+            path = self._audio_files.pop(song_id, None)
+            if path is not None:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+
+            # Clear cached audio analysis / embeddings.
+            self.dj.analysis_cache.clear(song_id)
+
+            # Remove the song from all playlists.
+            for playlist in self.playlists.values():
+                if song_id in playlist.song_ids:
+                    playlist.song_ids.remove(song_id)
+
+            # Remove any transition feedback referencing this song.
+            self.dj.feedback_store.remove_transitions_for_song(song_id)
+
+            # Remove from catalog.
+            del self.catalog.songs[song_id]
+            self._suppressed_catalog_audio.discard(song_id)
+
+            # Persist changes to disk.
+            self._save()
+
+            # Rebuild graph (removes the song node and all its edges) and
+            # recommendation engine so no orphaned nodes or broken references
+            # remain.
+            self._rebuild()
+
+            return {
+                "song_id": song_id,
+                "title": song.title,
+                "deleted": True,
+            }
 
     def _rebuild(self) -> None:
         self.graph = GraphEngine(self.catalog, self.settings)
