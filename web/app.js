@@ -727,6 +727,48 @@
     selectSeed(songId);
   }
 
+  // ------------------------------------------------------------------
+  // Track B selection
+  // ------------------------------------------------------------------
+  function populateTrackBSelect() {
+    const sel = $("#trackBSelect"); if (!sel) return;
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— none —</option>' + state.songs.map((s) =>
+      `<option value="${esc(s.song_id)}">${esc(s.title)} — ${esc(s.artist)}</option>`
+    ).join("");
+    if ([...sel.options].some((o) => o.value === current)) sel.value = current;
+  }
+
+  async function loadTrackB(songId) {
+    if (!songId) { state.bufferB = null; state.trackBId = null; const el = $("#trackBArtist"); if (el) el.textContent = "No Track B loaded"; return; }
+    if (!state.audioReady) {
+      try { await audioEngine.init(); state.audioReady = true; const btn = $("#btnInitAudio"); if (btn) { btn.classList.add("active"); btn.textContent = "AUDIO LIVE"; } }
+      catch (e) { toast(`Audio init failed: ${e.message}`, true); return; }
+    }
+    try {
+      await loadTrack(songId, "B");
+      updateTrackInfo();
+      toast("Track B loaded — use crossfader to mix");
+    } catch (e) { toast(`Failed to load Track B: ${e.message}`, true); }
+  }
+
+  function updateTrackInfo() {
+    const songA = state.songs.find((s) => s.song_id === state.trackAId) || state.details[state.trackAId];
+    if (!songA) return;
+    const t = $("#trackTitle"); if (t) t.textContent = songA.title || "—";
+    const a = $("#trackArtist"); if (a) a.textContent = songA.artist || "—";
+    const b = $("#trackBpm"); if (b) b.textContent = fmt(songA.bpm, 0);
+    const g = $("#trackGenre"); if (g) g.textContent = (songA.genres && songA.genres.length) ? songA.genres[0] : "—";
+    const e = $("#trackEnergy");
+    if (e) {
+      const en = songA.features && songA.features.energy != null ? songA.features.energy : songA.energy;
+      e.textContent = en != null ? fmt(en) : "—";
+    }
+    // Track B info
+    const songB = state.songs.find((s) => s.song_id === state.trackBId) || state.details[state.trackBId];
+    const ba = $("#trackBArtist"); if (ba) ba.textContent = songB ? `${songB.title} — ${songB.artist}` : "No Track B loaded";
+  }
+
   function populateSongSelect() {
     const sel = $("#add-song-select"); if (!sel) return;
     sel.innerHTML = state.songs.map((s) => `<option value="${esc(s.song_id)}">${esc(s.title)} — ${esc(s.artist)}</option>`).join("");
@@ -828,6 +870,7 @@
     const [s, p] = await Promise.all([api("/songs"), api("/playlists")]);
     state.songs = s; state.playlists = p; state.details = {};
     populateSeedSelect(val("#seed-search")); populateSongSelect(); populatePlaylistSelect(); populatePlaylistScope();
+    populateTrackBSelect();
     renderLibrary(); renderPlaylists(); populateTransitionSelects();
     await Promise.all([refreshDjAnalysis(), refreshModelStatus()]);
   }
@@ -900,6 +943,8 @@
       const dtb = $("#dj-train-btn"); if (dtb) dtb.addEventListener("click", trainDjModel);
       const tf = $("#transition-from"); if (tf) tf.addEventListener("change", refreshDjAnalysis);
       const tt = $("#transition-to"); if (tt) tt.addEventListener("change", refreshDjAnalysis);
+
+      const tbSel = $("#trackBSelect"); if (tbSel) tbSel.addEventListener("change", (e) => loadTrackB(e.target.value));
 
       wirePlayer();
       init();

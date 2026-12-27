@@ -262,7 +262,7 @@
 
         <!-- Track Info Panel -->
         <div class="track-info" id="trackInfo">
-          <span class="track-label">Now Playing</span>
+          <span class="track-label">Track A (Now Playing)</span>
           <h2 class="track-title" id="trackTitle">—</h2>
           <p class="track-artist" id="trackArtist">Select a track to begin</p>
           <div class="track-specs">
@@ -270,6 +270,18 @@
             <span class="spec">Genre <span id="trackGenre">—</span></span>
             <span class="spec">Energy <span id="trackEnergy">—</span></span>
           </div>
+        </div>
+
+        <!-- Track B Selector -->
+        <div class="track-info" style="border-top:0;">
+          <span class="track-label">Track B (Crossfade Target)</span>
+          <label class="field" style="margin-top:0.4rem;">
+            <span style="font-size:0.62rem; text-transform:uppercase; letter-spacing:0.14em; color:var(--muted-grey); font-weight:700; display:block; margin-bottom:0.2rem;">Choose Track B</span>
+            <select id="trackBSelect" style="width:100%; padding:0.5rem 0.75rem; border-radius:var(--radius-sm); border:1px solid rgba(119,127,121,0.25); background:var(--deep-forest); color:var(--white); font:inherit; font-size:0.85rem;">
+              <option value="">— none —</option>
+            </select>
+          </label>
+          <p class="track-artist" id="trackBArtist" style="font-size:0.75rem; margin-top:0.3rem;">No Track B loaded</p>
         </div>
 
         <!-- Sonic Core Visualizer -->
