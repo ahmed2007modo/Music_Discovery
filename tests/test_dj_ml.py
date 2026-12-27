@@ -204,7 +204,7 @@ def test_end_to_end_api_analysis_render_feedback_and_training(client, catalog, t
         put = client.put(
             f"/api/v1/songs/{song_id}/audio",
             params={"filename": f"{name}.wav"},
-            content=audio_path.read_bytes(),
+            files={"file": (f"{name}.wav", audio_path.read_bytes(), "audio/wav")},
         )
         assert put.status_code == 200
 

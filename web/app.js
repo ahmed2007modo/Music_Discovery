@@ -471,11 +471,16 @@
         button.textContent = "Uploading audio…";
         try {
           const query = new URLSearchParams({ filename: file.name });
-          await api(`/songs/${encodeURIComponent(song.song_id)}/audio?${query}`, {
-            method: "PUT",
-            headers: { "Content-Type": file.type || "application/octet-stream" },
-            body: file,
-          });
+          const formData = new FormData();
+          formData.append("file", file);
+          const response = await fetch(
+            `/api/v1/songs/${encodeURIComponent(song.song_id)}/audio?${query}`,
+            { method: "PUT", body: formData }
+          );
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({ detail: response.statusText }));
+            throw new Error(body.detail || `Upload failed (${response.status})`);
+          }
           song = await api(`/songs/${encodeURIComponent(song.song_id)}`);
         } catch (error) {
           audioWarning = error.message;

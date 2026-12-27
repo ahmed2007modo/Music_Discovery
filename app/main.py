@@ -10,7 +10,7 @@ import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 # Per-file ceiling for DJ Set bulk uploads. Streamed straight to disk so large
@@ -375,16 +375,22 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
     @app.put(
         "/api/v1/songs/{song_id}/audio",
         tags=["Song Audio"],
-        summary="Upload raw audio bytes for a song",
+        summary="Upload an audio file for a song",
         description=(
-            "Send the audio file as the raw request body (Content-Type matching the file, "
-            "optional `filename` query parameter). Stored locally; analyzed on demand by the DJ engine."
+            "Upload an MP3, WAV, FLAC, M4A, OGG, Opus, or WebM audio file using a "
+            "multipart file picker. Stored locally; analyzed on demand by the DJ "
+            "engine. Use the optional `filename` query parameter to override the "
+            "stored file name."
         ),
         response_model=SongDetailOut,
     )
     async def upload_song_audio(
-        song_id: str,
         request: Request,
+        song_id: str,
+        file: UploadFile = File(
+            ...,
+            description="Audio file to upload (MP3, WAV, FLAC, M4A, OGG, Opus, WebM).",
+        ),
         filename: str = Query(
             default="",
             description="Original file name, used only for its extension.",
@@ -395,22 +401,13 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
             raise HTTPException(status_code=404, detail=f"Unknown song {song_id!r}")
 
         limit = settings.max_audio_bytes
-        declared = request.headers.get("content-length")
-        if declared:
-            try:
-                declared_bytes = int(declared)
-            except ValueError as exc:
-                raise HTTPException(
-                    status_code=400, detail="Invalid Content-Length header"
-                ) from exc
-            if declared_bytes > limit:
-                raise HTTPException(
-                    status_code=413,
-                    detail=f"Audio file is larger than {limit // (1024 * 1024)} MB.",
-                )
 
+        # Read in chunks so large files never accumulate in memory.
         chunks = bytearray()
-        async for chunk in request.stream():
+        while True:
+            chunk = await file.read(65536)
+            if not chunk:
+                break
             chunks.extend(chunk)
             if len(chunks) > limit:
                 raise HTTPException(
@@ -418,18 +415,21 @@ def create_app(settings: Settings = SETTINGS) -> FastAPI:
                     detail=f"Audio file is larger than {limit // (1024 * 1024)} MB.",
                 )
 
-        if not chunks:
+        data = bytes(chunks)
+        if not data:
             raise HTTPException(status_code=400, detail="No audio data received.")
 
-        name = filename.strip()
+        # Prefer the explicit filename query parameter, then the uploaded file
+        # name, then guess the extension from the content type.
+        name = filename.strip() or file.filename or ""
         if not name:
             guessed = mimetypes.guess_extension(
-                (request.headers.get("content-type") or "").split(";")[0].strip()
+                (file.content_type or "").split(";")[0].strip()
             )
             name = f"{song_id}{guessed or '.mp3'}"
 
         try:
-            library.save_audio(song_id, name, bytes(chunks))
+            library.save_audio(song_id, name, data)
         except NotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except LibraryError as exc:

@@ -30,8 +30,7 @@ def put_audio(client, song_id, data=b"ID3-fake-mp3-bytes", filename="track.mp3")
     return client.put(
         f"/api/v1/songs/{song_id}/audio",
         params={"filename": filename},
-        content=data,
-        headers={"Content-Type": "audio/mpeg"},
+        files={"file": (filename, data, "audio/mpeg")},
     )
 
 
@@ -94,8 +93,7 @@ def test_audio_filename_can_be_inferred_from_content_type(client, app_settings):
     song = upload_song(client)
     response = client.put(
         f"/api/v1/songs/{song['song_id']}/audio",
-        content=b"wav-bytes",
-        headers={"Content-Type": "audio/wav"},
+        files={"file": ("track.wav", b"wav-bytes", "audio/wav")},
     )
     assert response.status_code == 200
     assert (app_settings.audio_dir / f"{song['song_id']}.wav").exists()
