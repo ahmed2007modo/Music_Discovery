@@ -287,6 +287,9 @@
              seek, getCurrentTime, nextTrack, prevTrack, loadAndPlay, setEQ, getAnalyser, loop };
   })();
 
+
+
+
   // ------------------------------------------------------------------
   // Visualizer — Sonic Core (real audio data from AnalyserNode)
   // ------------------------------------------------------------------
@@ -746,7 +749,7 @@
       catch (e) { toast(`Audio init failed: ${e.message}`, true); return; }
     }
     try {
-      await loadTrack(songId, "B");
+      await audioEngine.loadTrack(songId, "B");
       updateTrackInfo();
       toast("Track B loaded — use crossfader to mix");
     } catch (e) { toast(`Failed to load Track B: ${e.message}`, true); }
